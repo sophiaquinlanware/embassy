@@ -297,7 +297,7 @@
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   const css = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
   const TEAL = rgb(cfg.colors.teal), NAVY = rgb(cfg.colors.navy), WHITE = rgb(cfg.colors.white);
-  const GOLD = [214, 163, 66], AMBER = [240, 190, 110], ROSE = [212, 38, 130], RED = [176, 42, 46], VIOLET = [148, 78, 204];   // from the photographs
+  const GOLD = [214, 163, 66], AMBER = [240, 190, 110], ROSE = [212, 38, 130], RED = [176, 42, 46], WOOD = [201, 142, 66], VIOLET = [148, 78, 204];   // from the photographs
 
   function across(x1, x2, stops) {           // a blend running left to right
     const g = ctx.createLinearGradient(x1, 0, x2, 0);
@@ -331,7 +331,9 @@
     if (f.color === "block") {                 // stone blocks, each a slightly different grey
       return css(NAVY, 0.03 + f.order * 0.13);
     }
-    if (f.color === "navy" || f.color === "door") {
+    if (f.color === "door") return css(WOOD);
+    if (f.color === "glint") return css(mix(NAVY, WHITE, 0.22));   // sky caught in the door's glass
+    if (f.color === "navy") {
       return css(f.face === "right" ? mix(NAVY, [0, 0, 0], 0.2) : NAVY);
     }
     // Small touches of the colours in the photographs: gilt, lamplight, pink light.

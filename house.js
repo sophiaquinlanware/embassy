@@ -161,12 +161,13 @@ window.EmbassyHouse = (() => {
   L.fill(box(ENTRY - 0.72, PORCH, ENTRY + 0.72, 2.62), "shade");     // the porch is in shadow
   L.fill(box(DOOR.u1, DOOR.bottom, DOOR.u2, DOOR.top), "door");
   L.line(box(DOOR.u1, DOOR.bottom, DOOR.u2, DOOR.top));
-  L.line([[DOOR.u1, 2.16], [DOOR.u2, 2.16]], "detail");
-  L.line([[ENTRY, DOOR.bottom], [ENTRY, 2.16]], "detail");
-  for (const s of [-1, 1]) {
-    L.line(box(ENTRY + s * 0.06, 1.32, ENTRY + s * 0.24, 1.68), "detail");
-    L.line(box(ENTRY + s * 0.06, 1.76, ENTRY + s * 0.24, 2.08), "detail");
-  }
+  // A honey-coloured wooden door with one tall pane of dark glass, in a
+  // moulded frame, and the small black keypad beside the handle.
+  L.line(box(DOOR.u1 + 0.05, DOOR.bottom + 0.05, DOOR.u2 - 0.05, DOOR.top - 0.05), "detail");
+  L.fill(box(ENTRY - 0.15, DOOR.bottom + 0.14, ENTRY + 0.15, DOOR.top - 0.12), "navy");
+  L.line(box(ENTRY - 0.15, DOOR.bottom + 0.14, ENTRY + 0.15, DOOR.top - 0.12), "detail");
+  L.fill([[ENTRY - 0.15, 2.02], [ENTRY - 0.15, 1.86], [ENTRY + 0.15, 2.14], [ENTRY + 0.15, 2.3], [ENTRY - 0.15, 2.02]], "glint");
+  L.fill(box(ENTRY + 0.2, 1.62, ENTRY + 0.245, 1.74), "navy");
 
   // Stone piers either side of the steps, each with a capping slab.
   for (const s of [-1, 1]) {
