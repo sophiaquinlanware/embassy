@@ -686,17 +686,39 @@
       ctx.stroke();
     }
 
-    // Leaves: soft dabs that fill the crown in, so the branches show through.
-    const shade = mix(TEAL, NAVY, 0.7), mid = mix(TEAL, NAVY, 0.1), sun = mix(WHITE, TEAL, 0.3);
-    for (const l of t.leaves) {
-      const out = easeOut(span(g, 0.45 + l.when * 0.35, 0.65 + l.when * 0.35));
-      if (out <= 0) continue;
-      const tone = l.light < 0.5 ? mix(shade, mid, l.light * 2) : mix(mid, sun, (l.light - 0.5) * 2);
-      ctx.fillStyle = css(tone, 0.7);
-      ctx.beginPath();
-      ctx.arc(x + l.px * t.R, t.cy + l.py * t.R, l.r * t.R * out, 0, Math.PI * 2);
-      ctx.fill();
+    // The crown, printed flat like the house: one pale ink for the leaves, a
+    // darker one for their shaded underside, and a bold key line round the lot.
+    const out = easeOut(span(g, 0.45, 1));
+    if (out <= 0) return;
+    const lobes = [[0, 0.05, 0.62], [-0.55, -0.05, 0.46], [0.55, 0.0, 0.48], [-0.25, 0.48, 0.5], [0.3, 0.5, 0.46], [0, -0.3, 0.5], [-0.75, 0.3, 0.3], [0.78, 0.34, 0.3]];
+    const each = (grow, dx, dy, paint) => {
+      lobes.forEach(([lx, ly, lr], n) => {
+        const o = easeOut(span(out, n * 0.07, n * 0.07 + 0.45));
+        if (o <= 0) return;
+        ctx.beginPath();
+        ctx.arc(x + (lx + dx) * t.R, t.cy + (ly + dy) * t.R, Math.max(0, lr * o + grow) * t.R, 0, Math.PI * 2);
+        paint();
+      });
+    };
+    const key = css(mix(NAVY, [0, 0, 0], 0.3));
+    ctx.fillStyle = key;
+    each(0.045, 0, 0, () => ctx.fill());                  // the outline, as a slightly larger shape behind
+    ctx.fillStyle = css(mix(TEAL, NAVY, 0.25));               // the shaded underside
+    each(0, 0, 0, () => ctx.fill());
+    ctx.save();                                           // the lit leaves, kept inside the crown
+    ctx.beginPath();
+    lobes.forEach(([lx, ly, lr], n) => {
+      const o = easeOut(span(out, n * 0.07, n * 0.07 + 0.45));
+      if (o > 0) { ctx.moveTo(x + lx * t.R + lr * o * t.R, t.cy + ly * t.R); ctx.arc(x + lx * t.R, t.cy + ly * t.R, lr * o * t.R, 0, Math.PI * 2); }
+    });
+    ctx.clip();
+    ctx.fillStyle = css(mix(WHITE, TEAL, 0.5));
+    each(-0.03, -0.1, 0.15, () => ctx.fill());
+    ctx.fillStyle = css(WHITE, 0.85);                     // a few flecks of light on top
+    for (const l of t.leaves.slice(-26)) {
+      ctx.fillRect(x + l.px * 0.8 * t.R, t.cy + (l.py * 0.6 + 0.25) * t.R, l.r * 0.5 * t.R, l.r * 0.28 * t.R);
     }
+    ctx.restore();
   }
 
   // The tagline, and the floor it is pulled down into.
