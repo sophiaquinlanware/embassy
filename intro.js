@@ -212,7 +212,7 @@
       detailP = span(st, 1.8, 4.6);
       colourP = span(st, 3.4, 7.2);
       treeP = span(st, 6.8, 10.2);                  // then the trees come up around it
-      peopleP = span(st, 8.8, 10.4);                // and the people of the house come to the windows
+      peopleP = span(st, 7.6, 12.6);                // and the people of the house come to the windows
       if (st >= 13) go("approach");
     }
 
@@ -508,62 +508,86 @@
     return waveWindows;
   }
   function drawPeople() {
-    if (peopleP <= 0) return;
-    waving();
-    waveWindows.forEach((f, i) => {
-      const up = easeOut(span(peopleP, i * 0.08, i * 0.08 + 0.5));     // they pop up one after another
-      if (up <= 0) return;
+    const drawn = ease(span(colourP, 0.55, 0.95));     // the curtains arrive with the light
+    if (drawn <= 0) return;
+    waving().forEach((f, i) => {
       const [p0, p1, , p3] = f.corners;                // sill left, top left, sill right
       const ux = p3[0] - p0[0], uy = p3[1] - p0[1], vx = p1[0] - p0[0], vy = p1[1] - p0[1];
-      const w = Math.hypot(ux, uy), h = Math.hypot(vx, vy);
+      const w = Math.hypot(ux, uy), h = Math.hypot(vx, vy), tall = h / w;
       const at = (u, v) => [p0[0] + ux * u + vx * (v * w / h), p0[1] + uy * u + vy * (v * w / h)];   // v in window-widths above the sill
-      const bob = Math.sin(T * 5 + i * 2.1) * 0.02;
-      const rise = up - 1 + bob;                       // below the sill until they stand up
-      ctx.save();
-      ctx.beginPath();                                 // nothing shows below the sill
-      const a = at(-1, 0), b = at(2, 0), c = at(2, 3), d = at(-1, 3);
-      ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]);
-      ctx.clip();
-      // Solid black, and the same slim build as her: seen from the waist up,
-      // in her proportions, with an arm (or two) raised to wave.
-      const U = 2.1;                                   // her full height, in window-widths
-      const body = (fx, fy) => at(0.5 + fx * U, (fy - 0.6) * U + rise * 0.8);   // fx, fy in her own units
-      const shape = pts => {
+      const quad = pts => {
         ctx.beginPath();
-        const q = pts.map(([fx, fy]) => body(fx, fy)), n = q.length;
-        ctx.moveTo((q[n - 1][0] + q[0][0]) / 2, (q[n - 1][1] + q[0][1]) / 2);
-        for (let k = 0; k < n; k++) {
-          const nx = q[(k + 1) % n];
-          ctx.quadraticCurveTo(q[k][0], q[k][1], (q[k][0] + nx[0]) / 2, (q[k][1] + nx[1]) / 2);
-        }
-        ctx.fill();
+        pts.forEach(([u, v], k) => { const q = at(u, v); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
+        ctx.closePath();
       };
-      ctx.fillStyle = ctx.strokeStyle = INK;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      const both = i % 3 === 0, hand = i % 2 ? 1 : -1;
-      for (const side of [1, -1]) {
-        const sh = body(side * 0.08, 0.81);
-        ctx.beginPath();
-        ctx.moveTo(sh[0], sh[1]);
-        if (both || side === hand) {                   // a raised, waving arm
-          const swing = Math.sin(T * 7 + i * 1.7 + side) * 0.38 * up;
-          const ex = side * 0.2, ey = 0.9;
-          const el = body(ex, ey), ha = body(ex + side * 0.15 * Math.sin(0.15 + swing), ey + 0.15 * Math.cos(0.15 + swing));
-          ctx.lineTo(el[0], el[1]); ctx.lineTo(ha[0], ha[1]);
-        } else {                                       // the other arm rests at her side
-          const el = body(side * 0.098, 0.655), ha = body(side * 0.094, 0.5);
-          ctx.lineTo(el[0], el[1]); ctx.lineTo(ha[0], ha[1]);
+
+      // Each person has the same three beats, one after another across the
+      // house: peek round the curtain, step into view, then raise an arm and wave.
+      const t = span(peopleP, i * 0.135, i * 0.135 + 0.44);
+      const peek = ease(span(t, 0, 0.26));
+      const enter = ease(span(t, 0.46, 0.76));
+      const wave = ease(span(t, 0.72, 0.95));
+      const side = i % 2 ? 1 : -1;                     // which side the curtain hangs on
+      const edge = 0.4 + 0.035 * Math.sin(peek * Math.PI) * (1 - enter) + 0.05 * enter * (1 - wave * 0.4);   // it is nudged aside
+      const mid = lerp(lerp(0.2, 0.4, peek), 0.64, enter);                 // where she stands, measured from the curtain side
+      const across = u => (side < 0 ? u : 1 - u);
+
+      ctx.save();
+      quad([[0, 0], [1, 0], [1, tall], [0, tall]]);    // everything stays inside the glass
+      ctx.clip();
+
+      if (t > 0) {
+        // Solid black, and the same slim build as her, seen from the waist up.
+        const U = 2.1;                                 // her full height, in window-widths
+        const bob = Math.sin(T * 5 + i * 2.1) * 0.012 * wave;
+        const lean = (1 - enter) * 0.05 * peek;        // head tipped out first
+        const body = (fx, fy) => at(across(mid) + (fx + lean * Math.max(0, fy - 0.6) * 4 * -side) * U, (fy - 0.6) * U + bob);
+        const shape = pts => {
+          ctx.beginPath();
+          const q = pts.map(([fx, fy]) => body(fx, fy)), n = q.length;
+          ctx.moveTo((q[n - 1][0] + q[0][0]) / 2, (q[n - 1][1] + q[0][1]) / 2);
+          for (let k = 0; k < n; k++) {
+            const nx = q[(k + 1) % n];
+            ctx.quadraticCurveTo(q[k][0], q[k][1], (q[k][0] + nx[0]) / 2, (q[k][1] + nx[1]) / 2);
+          }
+          ctx.fill();
+        };
+        ctx.fillStyle = ctx.strokeStyle = INK;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        const both = i % 3 === 0, hand = -side;        // the free hand, away from the curtain
+        for (const arm of [1, -1]) {
+          const lift = both || arm === hand ? wave : 0;
+          const swing = Math.sin(T * 7 + i * 1.7 + arm) * 0.38 * lift;
+          const ex = lerp(arm * 0.098, arm * 0.2, lift), ey = lerp(0.655, 0.9, lift);
+          const hx = lerp(arm * 0.094, ex + arm * 0.15 * Math.sin(0.15 + swing), lift);
+          const hy = lerp(0.5, ey + 0.15 * Math.cos(0.15 + swing), lift);
+          const sh = body(arm * 0.08, 0.81), el = body(ex, ey), ha = body(hx, hy);
+          ctx.beginPath();
+          ctx.moveTo(sh[0], sh[1]); ctx.lineTo(el[0], el[1]); ctx.lineTo(ha[0], ha[1]);
+          ctx.lineWidth = 0.03 * U * w;
+          ctx.stroke();
         }
-        ctx.lineWidth = 0.03 * U * w;
-        ctx.stroke();
+        shape([[-0.02, 0.885], [-0.062, 0.838], [-0.086, 0.806], [-0.07, 0.735], [-0.048, 0.66], [-0.07, 0.595],
+          [-0.085, 0.5], [0.085, 0.5], [0.07, 0.595], [0.048, 0.66], [0.07, 0.735], [0.086, 0.806], [0.062, 0.838], [0.02, 0.885]]);
+        shape([[0, 0.988], [-0.038, 0.972], [-0.045, 0.93], [-0.034, 0.888], [0, 0.872], [0.034, 0.888], [0.045, 0.93], [0.038, 0.972]]);
+        if (i % 2 === 0) {                             // some have her long hair
+          shape([[0, 0.992], [-0.05, 0.955], [-0.058, 0.89], [-0.068, 0.83], [-0.06, 0.775], [-0.03, 0.76],
+            [0, 0.77], [0.03, 0.76], [0.06, 0.775], [0.068, 0.83], [0.058, 0.89], [0.05, 0.955]]);
+        }
       }
-      shape([[-0.02, 0.885], [-0.062, 0.838], [-0.086, 0.806], [-0.07, 0.735], [-0.048, 0.66], [-0.07, 0.595],
-        [-0.085, 0.5], [0.085, 0.5], [0.07, 0.595], [0.048, 0.66], [0.07, 0.735], [0.086, 0.806], [0.062, 0.838], [0.02, 0.885]]);
-      shape([[0, 0.988], [-0.038, 0.972], [-0.045, 0.93], [-0.034, 0.888], [0, 0.872], [0.034, 0.888], [0.045, 0.93], [0.038, 0.972]]);
-      if (i % 2 === 0) {                               // some have her long hair
-        shape([[0, 0.992], [-0.05, 0.955], [-0.058, 0.89], [-0.068, 0.83], [-0.06, 0.775], [-0.03, 0.76],
-          [0, 0.77], [0.03, 0.76], [0.06, 0.775], [0.068, 0.83], [0.058, 0.89], [0.05, 0.955]]);
+
+      // The curtain she peeks round, drawn over her: pale cloth with soft folds.
+      const cloth = mix(mix(WHITE, TEAL, 0.14), NAVY, f.face === "right" ? 0.3 : 0.04);
+      ctx.globalAlpha = drawn;
+      ctx.fillStyle = css(cloth);
+      quad([[across(-0.05), 0], [across(edge + 0.03), 0], [across(edge - 0.02), tall * 0.5], [across(edge), tall], [across(-0.05), tall]]);
+      ctx.fill();
+      ctx.strokeStyle = css(NAVY, 0.22);
+      ctx.lineWidth = 0.012 * w;
+      for (const fold of [0.3, 0.62, 0.9]) {
+        const q0 = at(across(edge * fold), 0), q1 = at(across(edge * fold - 0.015), tall);
+        ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.stroke();
       }
       ctx.restore();
     });
