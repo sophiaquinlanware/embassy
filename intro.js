@@ -113,21 +113,11 @@
     };
   }
 
-  // The thread from the word to her: a loose, wandering line with a few curls
-  // in it, like something drawn in one go without lifting the pen.
+  // The thread from the word to her: one plain straight line.
   function makeFlow() {
-    const x0 = L.margin, x1 = L.girlX - G * 0.02, y0 = L.lineY;
+    const x0 = L.margin, x1 = L.girlX - G * 0.02;
     flow = [];
-    for (let i = 0; i <= 420; i++) {
-      const t = i / 420;
-      const drift = Math.sin(t * Math.PI) * (Math.sin(t * Math.PI * 3.2 + 0.4) * 0.11 + Math.sin(t * Math.PI * 1.3) * 0.07);
-      const curl = ease(span(t, 0.42, 0.56)) * (1 - ease(span(t, 0.84, 0.97)));
-      const turn = span(t, 0.46, 0.95) * Math.PI * 6;
-      flow.push([
-        lerp(x0, x1, t) + G * 0.12 * curl * Math.sin(turn),
-        y0 - G * drift - G * 0.12 * curl * (1 - Math.cos(turn))
-      ]);
-    }
+    for (let i = 0; i <= 200; i++) flow.push([lerp(x0, x1, i / 200), L.lineY]);
   }
 
   function reset() {
@@ -191,8 +181,8 @@
     const stride = dt * (6.4 / (G * 0.85));          // phase per pixel walked
 
     if (stage === "title") {
-      girl.alpha = T >= 4.4 ? 1 : 0;              // the line arrives, and she is there: solid black
-      if (T >= 5.8) go("walk");
+      girl.alpha = T >= 4.6 ? 1 : 0;              // the line arrives, and she is there: solid black
+      if (T >= 7.0) go("walk");
     }
 
     else if (stage === "walk") {
@@ -514,83 +504,88 @@
     });
   }
 
-  // Trees that grow up around the house once it is built, drawn the way an
-  // architect sketches them: a dark trunk that forks, and a crown made of
-  // leafy clumps, light where the sun catches it and dark underneath.
+  // Trees that grow up beside the house once it is built, in the manner of an
+  // architectural rendering.
   function drawTrees() {
     if (treeP <= 0) return;
     const grow = i => span(treeP, i * 0.18, i * 0.18 + 0.62);
     tree(house.RIGHT * 0.58, 2.2, grow(0), 2);
     tree(house.RIGHT + 0.55, 3.3, grow(1), 3);
   }
-  // Each clump: where it sits in the crown (across, up), how big, and its tone
-  // (0 = deep shade, 1 = mid, 2 = sunlit). Shaded ones are painted first.
-  const CLUMPS = [
-    [0.5, -0.42, 0.5, 0], [-0.52, -0.45, 0.48, 0], [0.02, -0.55, 0.46, 0], [0.74, 0.0, 0.42, 0],
-    [-0.74, 0.02, 0.44, 1], [0.12, -0.05, 0.6, 1], [0.5, 0.42, 0.48, 1],
-    [-0.36, 0.44, 0.5, 2], [0.06, 0.78, 0.42, 2], [-0.66, 0.3, 0.34, 2]
-  ];
+  // Each tree is worked out once: a slim trunk that keeps forking into finer
+  // branches, and a crown of a few hundred soft leaf-dabs with no outlines,
+  // pale where the light from the upper left reaches and deep in the shade.
+  const groves = {};
+  function plant(seed, height) {
+    let n = seed * 9301 + 49297;
+    const rnd = () => { n = (n * 9301 + 49297) % 233280; return n / 233280; };
+    const R = height * 0.34, cy = height * 0.66, fork = height * 0.36;
+    const twigs = [];
+    (function split(x, y, angle, len, wide, depth) {
+      const ex = x + Math.sin(angle) * len, ey = y + Math.cos(angle) * len;
+      twigs.push({ x, y, ex, ey, wide, depth });
+      if (depth >= 4) return;
+      split(ex, ey, angle - 0.3 - rnd() * 0.3, len * 0.74, wide * 0.62, depth + 1);
+      split(ex, ey, angle + 0.3 + rnd() * 0.3, len * 0.74, wide * 0.62, depth + 1);
+      if (depth < 2 && rnd() > 0.4) split(ex, ey, angle + (rnd() - 0.5) * 0.3, len * 0.8, wide * 0.6, depth + 1);
+    })(0, fork * 0.92, (rnd() - 0.5) * 0.16, height * 0.17, 0.04, 0);
+    const lobes = [[0, 0, 1, 0.82], [-0.48, 0.24, 0.6, 0.56], [0.5, 0.14, 0.62, 0.56], [0.04, 0.52, 0.6, 0.52], [-0.2, -0.3, 0.7, 0.45]];
+    const leaves = [];
+    for (let i = 0; i < 620; i++) {
+      const [lx, ly, lw, lh] = lobes[i % lobes.length];
+      const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd());
+      const px = lx + Math.cos(a) * d * lw, py = ly + Math.sin(a) * d * lh;
+      const light = clamp(0.5 + (-px * 0.42 + py * 0.5) + (rnd() - 0.5) * 0.3);
+      leaves.push({ px, py, r: 0.035 + rnd() * 0.055, light, when: rnd() });
+    }
+    leaves.sort((p, q) => p.light - q.light);           // shade first, sunlit dabs on top
+    return { R, cy, fork, twigs, leaves };
+  }
   function tree(x, height, g, seed) {
     if (g <= 0) return;
-    const up = easeOut(span(g, 0, 0.55));
-    const fork = height * 0.4 * up;                 // where the trunk splits
-    const cy = height * 0.68, R = height * 0.32;    // the middle and size of the crown
-    const bark = css(mix(NAVY, [0, 0, 0], 0.35));
-    const tones = [mix(TEAL, NAVY, 0.62), mix(TEAL, NAVY, 0.12), mix(WHITE, TEAL, 0.38)];
+    const t = groves[seed] || (groves[seed] = plant(seed, height));
+    const bark = css(mix(NAVY, [0, 0, 0], 0.25));
+    const up = easeOut(span(g, 0, 0.45));
 
-    // Trunk: wide at the foot, leaning a touch.
-    const lean = 0.05 * Math.sin(seed * 2.1);
+    // Trunk: slim, and a little wider at the foot.
     ctx.fillStyle = bark;
     ctx.beginPath();
-    ctx.moveTo(x - 0.085, 0);
-    ctx.quadraticCurveTo(x - 0.03, fork * 0.4, x + lean - 0.035, fork);
-    ctx.lineTo(x + lean + 0.035, fork);
-    ctx.quadraticCurveTo(x + 0.035, fork * 0.4, x + 0.085, 0);
+    ctx.moveTo(x - 0.06, 0);
+    ctx.quadraticCurveTo(x - 0.022, t.fork * up * 0.4, x - 0.02, t.fork * up);
+    ctx.lineTo(x + 0.02, t.fork * up);
+    ctx.quadraticCurveTo(x + 0.022, t.fork * up * 0.4, x + 0.06, 0);
     ctx.fill();
 
-    // Branches reaching up into the crown.
-    const reach = easeOut(span(g, 0.3, 0.75));
-    if (reach > 0) {
-      ctx.strokeStyle = bark;
-      ctx.lineCap = "round";
-      for (const [bx, by, wide] of [[-0.55, -0.1, 0.03], [-0.18, 0.3, 0.036], [0.22, 0.2, 0.034], [0.6, -0.05, 0.028]]) {
-        ctx.lineWidth = wide;
-        ctx.beginPath();
-        ctx.moveTo(x + lean, fork - 0.02);
-        ctx.quadraticCurveTo(x + lean + bx * R * 0.3, lerp(fork, cy + by * R, 0.55),
-          x + lean + bx * R * reach, lerp(fork, cy + by * R, reach));
-        ctx.stroke();
-      }
+    // Branches, each level reaching out after the one before.
+    ctx.strokeStyle = bark;
+    ctx.lineCap = "round";
+    for (const w of t.twigs) {
+      const out = easeOut(span(g, 0.3 + w.depth * 0.07, 0.5 + w.depth * 0.07));
+      if (out <= 0) continue;
+      ctx.lineWidth = w.wide;
+      ctx.beginPath();
+      ctx.moveTo(x + w.x, w.y);
+      ctx.lineTo(x + lerp(w.x, w.ex, out), lerp(w.y, w.ey, out));
+      ctx.stroke();
     }
 
-    // The crown, clump by clump.
-    ctx.strokeStyle = INK;
-    ctx.lineJoin = "round";
-    ctx.lineWidth = (penWidth() * 0.7) / G;
-    CLUMPS.forEach(([px, py, pr, tone], i) => {
-      const pop = easeOut(span(g, 0.42 + i * 0.045, 0.72 + i * 0.045));
-      if (pop <= 0) return;
-      const mx = x + lean + px * R, my = cy + py * R, r = pr * R * pop;
-      ctx.fillStyle = css(tones[tone]);
+    // Leaves: soft dabs that fill the crown in, so the branches show through.
+    const shade = mix(TEAL, NAVY, 0.7), mid = mix(TEAL, NAVY, 0.1), sun = mix(WHITE, TEAL, 0.3);
+    for (const l of t.leaves) {
+      const out = easeOut(span(g, 0.45 + l.when * 0.35, 0.65 + l.when * 0.35));
+      if (out <= 0) continue;
+      const tone = l.light < 0.5 ? mix(shade, mid, l.light * 2) : mix(mid, sun, (l.light - 0.5) * 2);
+      ctx.fillStyle = css(tone, 0.7);
       ctx.beginPath();
-      for (let k = 0; k <= 64; k++) {              // a scalloped, leafy edge
-        const t = (k / 64) * Math.PI * 2;
-        const rr = r * (0.86 + 0.16 * Math.abs(Math.sin(t * 4.5 + i * 1.3 + seed)) + 0.05 * Math.sin(t * 2 + seed * 3));
-        const qx = mx + Math.cos(t) * rr * 1.06, qy = my + Math.sin(t) * rr * 0.94;
-        k ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy);
-      }
-      ctx.closePath();
+      ctx.arc(x + l.px * t.R, t.cy + l.py * t.R, l.r * t.R * out, 0, Math.PI * 2);
       ctx.fill();
-      ctx.globalAlpha = 0.75;
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    });
+    }
   }
 
   // The tagline, and the floor it is pulled down into.
   function drawFloor() {
     const fade = span(T, 0.2, 1.1);
-    const wipe = ease(span(T, 3.2, 4.7));               // 0 = all there, 1 = all gone
+    const wipe = ease(span(T, 3.2, 5.6));               // 0 = all there, 1 = all gone
     const edge = L.tag.x + tag.w * wipe;
 
     if (wipe < 1 && fade > 0) {
@@ -603,7 +598,7 @@
     if (wipe <= 0) return;
 
     // Once the words are gone the floor runs on ahead, faster and faster.
-    const tau = Math.max(0, T - 4.7);
+    const tau = Math.max(0, T - 5.6);
     const end = edge + G * (0.5 * tau + 2.2 * tau * tau);
     const left = cam.x - W / 2 / cam.s - 10, right = cam.x + W / 2 / cam.s + 10;
     const a = Math.max(L.floorStart, left), b = Math.min(end, right);
@@ -626,9 +621,9 @@
 
   // The big word, and the single straight thread it is pulled into.
   const herLeft = () => L.girlX - G * 0.2, herRight = () => L.girlX + G * 0.2;
-  const herEdge = () => lerp(herLeft(), herRight(), ease(span(T, 4.4, 5.3)));   // how much of her is there yet
+  const herEdge = () => lerp(herLeft(), herRight(), ease(span(T, 4.6, 6.5)));   // how much of her is there yet: she forms slowly
   function drawThread() {
-    if (T >= 5.5) return;
+    if (T >= 6.5) return;
     const shown = span(T, 0.2, 1.1);
     if (shown <= 0) return;
     // The word is pulled away from its far end, letter by letter...
@@ -642,12 +637,11 @@
       ctx.globalAlpha = 1;
     }
     if (T < 3.2) return;
-    // ...into one flowing line that wanders across to where she stands, curls
-    // over on itself a couple of times, and runs into her.
+    // ...into a plain line that runs across to where she stands and into her.
     const N = flow.length - 1;
     const wordAt = L.wordW / (L.girlX - G * 0.02 - L.margin);      // how far along the line the word ends
     const head = lerp(wordAt, 1, ease(span(T, 3.2, 4.6)));
-    const tail = pulled < 1 ? wordAt * (1 - pulled) : ease(span(T, 4.5, 5.5));
+    const tail = pulled < 1 ? wordAt * (1 - pulled) : ease(span(T, 4.7, 6.5));
     const from = Math.round(tail * N), to = Math.round(head * N);
     if (to <= from) return;
     ctx.strokeStyle = INK;
@@ -679,7 +673,7 @@
         drawGirl(ctx, 0, girl.y, h, { ...o, view: girl.turn < 0.5 ? "side" : "back", alpha: girl.alpha });
         ctx.restore();
       } else {
-        const arriving = stage === "title" && T < 5.3;
+        const arriving = stage === "title" && T < 6.5;
         if (arriving) {                            // only the part of her the line has reached
           ctx.save();
           ctx.beginPath();
