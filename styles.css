@@ -85,9 +85,9 @@ body.inside .quiet:hover, body.inside .quiet:focus-visible { color: var(--text);
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 16px;
-  max-width: var(--column);
-  margin: 0 auto;
-  padding: 28px 20px 22px;
+  /* Against the left edge of the page, where the opening title sits; the
+     pictures below stay in their column in the middle. */
+  padding: 28px max(24px, 6vw) 22px;
 }
 .mark .name {
   font-size: clamp(18px, 2.6vh, 28px);

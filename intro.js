@@ -469,38 +469,47 @@
       const a = at(-1, 0), b = at(2, 0), c = at(2, 3), d = at(-1, 3);
       ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]);
       ctx.clip();
-      // Solid black, like her.
+      // Solid black, and the same slim build as her: seen from the waist up,
+      // in her proportions, with an arm (or two) raised to wave.
+      const U = 2.1;                                   // her full height, in window-widths
+      const body = (fx, fy) => at(0.5 + fx * U, (fy - 0.6) * U + rise * 0.8);   // fx, fy in her own units
+      const shape = pts => {
+        ctx.beginPath();
+        const q = pts.map(([fx, fy]) => body(fx, fy)), n = q.length;
+        ctx.moveTo((q[n - 1][0] + q[0][0]) / 2, (q[n - 1][1] + q[0][1]) / 2);
+        for (let k = 0; k < n; k++) {
+          const nx = q[(k + 1) % n];
+          ctx.quadraticCurveTo(q[k][0], q[k][1], (q[k][0] + nx[0]) / 2, (q[k][1] + nx[1]) / 2);
+        }
+        ctx.fill();
+      };
       ctx.fillStyle = ctx.strokeStyle = INK;
-      ctx.lineWidth = 0.08 * w;                       // the thickness of an arm
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      const base = rise * 0.7;
-      // Arms first, so the body sits in front of them.
-      for (const side of i % 3 === 0 ? [1, -1] : [i % 2 ? 1 : -1]) {
-        const swing = Math.sin(T * 7 + i * 1.7) * 0.32 * up;
-        const sh = at(0.5 + side * 0.24, base + 0.2);
-        const el = at(0.5 + side * 0.46, base + 0.34);
-        const ha = at(0.5 + side * (0.46 + 0.24 * Math.sin(swing)), base + 0.34 + 0.32 * Math.cos(swing));
+      const both = i % 3 === 0, hand = i % 2 ? 1 : -1;
+      for (const side of [1, -1]) {
+        const sh = body(side * 0.08, 0.81);
         ctx.beginPath();
         ctx.moveTo(sh[0], sh[1]);
-        ctx.quadraticCurveTo(el[0], el[1], ha[0], ha[1]);
+        if (both || side === hand) {                   // a raised, waving arm
+          const swing = Math.sin(T * 7 + i * 1.7 + side) * 0.38 * up;
+          const ex = side * 0.2, ey = 0.9;
+          const el = body(ex, ey), ha = body(ex + side * 0.15 * Math.sin(0.15 + swing), ey + 0.15 * Math.cos(0.15 + swing));
+          ctx.lineTo(el[0], el[1]); ctx.lineTo(ha[0], ha[1]);
+        } else {                                       // the other arm rests at her side
+          const el = body(side * 0.098, 0.655), ha = body(side * 0.094, 0.5);
+          ctx.lineTo(el[0], el[1]); ctx.lineTo(ha[0], ha[1]);
+        }
+        ctx.lineWidth = 0.03 * U * w;
         ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(ha[0], ha[1], 0.055 * w, 0, Math.PI * 2);   // a hand
-        ctx.fill();
       }
-      // Shoulders, then head.
-      ctx.beginPath();
-      for (let k = 0; k <= 16; k++) {
-        const t = (k / 16) * Math.PI;
-        const q = at(0.5 + 0.3 * Math.cos(t), base + 0.34 * Math.sin(t));
-        k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]);
+      shape([[-0.02, 0.885], [-0.062, 0.838], [-0.086, 0.806], [-0.07, 0.735], [-0.048, 0.66], [-0.07, 0.595],
+        [-0.085, 0.5], [0.085, 0.5], [0.07, 0.595], [0.048, 0.66], [0.07, 0.735], [0.086, 0.806], [0.062, 0.838], [0.02, 0.885]]);
+      shape([[0, 0.988], [-0.038, 0.972], [-0.045, 0.93], [-0.034, 0.888], [0, 0.872], [0.034, 0.888], [0.045, 0.93], [0.038, 0.972]]);
+      if (i % 2 === 0) {                               // some have her long hair
+        shape([[0, 0.992], [-0.05, 0.955], [-0.058, 0.89], [-0.068, 0.83], [-0.06, 0.775], [-0.03, 0.76],
+          [0, 0.77], [0.03, 0.76], [0.06, 0.775], [0.068, 0.83], [0.058, 0.89], [0.05, 0.955]]);
       }
-      ctx.fill();
-      const head = at(0.5, base + 0.47);
-      ctx.beginPath();
-      ctx.arc(head[0], head[1], 0.15 * w, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
     });
   }
