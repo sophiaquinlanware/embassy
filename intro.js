@@ -865,7 +865,7 @@
     raf = requestAnimationFrame(tick);
   }
 
-  document.getElementById("inside-tag").textContent = cfg.tagline;
+  document.getElementById("inside-tag").textContent = cfg.insideTagline || cfg.tagline;
   document.getElementById("skip").addEventListener("click", enterHouse);
   document.getElementById("replay").addEventListener("click", start);
 
