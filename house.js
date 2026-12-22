@@ -97,6 +97,11 @@ window.EmbassyHouse = (() => {
     F.line([[0, 2.88], [len, 2.88]], "detail");
     F.line(box(0, 2.97, len + 0.05, 3.07));
 
+    // A frieze of small white teeth on navy, under a thin white moulding.
+    F.fill(box(0, 5.6, len, 5.7), "navy");
+    F.fill(box(0, 5.7, len + 0.03, 5.745), "white");
+    for (let u = 0.86; u <= len - 0.06; u += 0.1) F.fill(box(u, 5.62, u + 0.05, 5.7), "white");
+
     // Cornice: a navy band with white brackets, under a white shelf.
     F.fill(box(0, 5.74, len, EAVES), "navy");
     F.fill(box(0, EAVES, len + 0.18, 6.3), "white");
@@ -114,12 +119,30 @@ window.EmbassyHouse = (() => {
     for (const [a, b] of runs) {
       for (let row = 1; row <= 3; row++) F.line([[a, row * 0.3], [b, row * 0.3]], "detail");
       for (let row = 0; row < 4; row++) {
-        for (let u = a + (row % 2 ? 0.3 : 0.6); u < b - 0.05; u += 0.6) {
+        const off = row % 2 ? 0.3 : 0.6;
+        for (let u = a + off; u < b - 0.05; u += 0.6) {
           F.line([[u, row * 0.3], [u, row * 0.3 + 0.3]], "detail");
+        }
+        // Each block is its own shape, so the wall reads as masonry once lit.
+        for (let u = a + off - 0.6; u < b - 0.02; u += 0.6) {
+          const u1 = Math.max(a, u), u2 = Math.min(b, u + 0.6);
+          if (u2 - u1 > 0.06) F.fill(box(u1 + 0.014, row * 0.3 + 0.014, u2 - 0.014, row * 0.3 + 0.286), "block");
         }
       }
       F.line([[a + 0.1, 1.5], [b - 0.1, 1.5]], "detail");
       for (let u = a + 0.1; u <= b - 0.099; u += 0.16) F.line([[u, PORCH], [u, 1.58]], "detail");
+    }
+  }
+
+  // The iron railing on top of the stone wall, as solid bars so it stays
+  // visible once the house is lit. Drawn after the windows it stands in front of.
+  function railing(F, runs) {
+    for (const [a, b] of runs) {
+      F.fill(box(a + 0.08, 1.5, b - 0.08, 1.53), "navy");
+      F.fill(box(a + 0.08, 1.24, b - 0.08, 1.262), "navy");
+      for (let u = a + 0.1; u <= b - 0.099; u += 0.16) {
+        F.fill(box(u - 0.011, PORCH, u + 0.011, 1.6), "navy");
+      }
     }
   }
 
@@ -138,6 +161,7 @@ window.EmbassyHouse = (() => {
   win(L, 1.05, 3.45, 1.45, 4.35);
   win(L, 3.2, 4.85, 3.7, 5.5);
   win(L, 1.05, 4.85, 1.45, 5.5);
+  railing(L, [[0, ENTRY - 1.15], [ENTRY + 1.15, LEFT_LEN]]);
 
   // The small square window with a round medallion in it.
   L.fill(box(ENTRY - 0.34, 4.9, ENTRY + 0.34, 5.56), "white");
@@ -175,17 +199,24 @@ window.EmbassyHouse = (() => {
     L.line([[(u1 + u2) / 2, 0], [(u1 + u2) / 2, 0.3]], "detail");
     L.line([[(u1 + u2) / 2, 0.6], [(u1 + u2) / 2, 0.9]], "detail");
 
-    // A porch column standing on each pier, white with a navy top.
-    const c1 = ENTRY + s * 0.78 - 0.07, c2 = c1 + 0.14;
-    L.fill(box(c1, 1.52, c2, 2.62), "white");
-    L.line(box(c1, 1.52, c2, 2.62));
-    L.fill(box(c1 - 0.03, 2.48, c2 + 0.03, 2.62), "navy");
-    L.line(box(c1 - 0.03, 2.48, c2 + 0.03, 2.62), "detail");
-    for (const d of [0.047, 0.093]) L.line([[c1 + d, 1.56], [c1 + d, 2.48]], "detail");
+    // A pair of fluted porch columns standing on each pier, white with navy tops.
+    for (const off of [0.7, 0.96]) {
+      const c1 = ENTRY + s * off - 0.07, c2 = c1 + 0.14;
+      L.fill(box(c1 - 0.03, 1.52, c2 + 0.03, 1.6), "white");           // base
+      L.fill(box(c1, 1.52, c2, 2.62), "white");
+      L.line(box(c1, 1.52, c2, 2.62));
+      L.fill(box(c1 + 0.095, 1.6, c2, 2.48), "shade");                 // its shaded side
+      L.fill(box(c1 - 0.03, 2.48, c2 + 0.03, 2.62), "navy");
+      L.line(box(c1 - 0.03, 2.48, c2 + 0.03, 2.62), "detail");
+      for (const d of [0.047, 0.093]) L.line([[c1 + d, 1.56], [c1 + d, 2.48]], "detail");
+    }
   }
-  L.fill(box(ENTRY - 1.0, 2.62, ENTRY + 1.0, 2.88), "white");
-  L.fill(box(ENTRY - 1.0, 2.62, ENTRY + 1.0, 2.68), "navy");
-  L.line(box(ENTRY - 1.0, 2.62, ENTRY + 1.0, 2.88));
+  // The lantern hanging in the porch.
+  L.line([[ENTRY - 0.47, 2.62], [ENTRY - 0.47, 2.5]], "detail");
+  L.fill([[ENTRY - 0.47, 2.5], [ENTRY - 0.53, 2.4], [ENTRY - 0.47, 2.27], [ENTRY - 0.41, 2.4], [ENTRY - 0.47, 2.5]], "white");
+  L.fill(box(ENTRY - 1.12, 2.62, ENTRY + 1.12, 2.88), "white");
+  L.fill(box(ENTRY - 1.12, 2.62, ENTRY + 1.12, 2.68), "navy");
+  L.line(box(ENTRY - 1.12, 2.62, ENTRY + 1.12, 2.88));
 
   // Steps, narrowing as they climb.
   L.fill([[ENTRY - STAIR.bottomHalf, 0], [ENTRY - STAIR.topHalf, PORCH],
@@ -212,6 +243,7 @@ window.EmbassyHouse = (() => {
     win(R, u, 3.45, u + 0.7, 4.4, { hood: true });
     win(R, u, 4.85, u + 0.7, 5.5);
   }
+  railing(R, [[0, RIGHT_LEN]]);
   for (const u of [2.55, 4.6]) {                         // tall white pilasters
     R.fill(box(u, 3.07, u + 0.16, 5.74), "white");
     R.line(box(u, 3.07, u + 0.16, 5.74));
@@ -274,6 +306,7 @@ window.EmbassyHouse = (() => {
     }
   }
   towerFloor(3.42, 4.3);
+  ring(RAD + 0.03, 4.4, 4.5, "navy", "detail");            // navy stripe between the floors
   ring(RAD + 0.1, 4.5, 4.66, "white");
   fill(circle(0, 4.76 - SAG, 0.055, 12), "navy");         // the little crest
   towerFloor(4.85, 5.62);

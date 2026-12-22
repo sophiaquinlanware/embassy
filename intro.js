@@ -317,6 +317,9 @@
       if (f.face === "right") return css(mix(WHITE, NAVY, 0.36));
       return upward(b.y1, b.y2, [[0, mix(WHITE, TEAL, 0.14)], [1, WHITE]]);
     }
+    if (f.color === "block") {                 // stone blocks, each a slightly different grey
+      return css(NAVY, 0.03 + f.order * 0.13);
+    }
     if (f.color === "navy" || f.color === "door") {
       return css(f.face === "right" ? mix(NAVY, [0, 0, 0], 0.18) : mix(NAVY, TEAL, 0.15));
     }
