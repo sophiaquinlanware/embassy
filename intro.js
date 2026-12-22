@@ -519,9 +519,11 @@
       const t = span(peopleP, i * 0.135, i * 0.135 + 0.44);
       const peek = ease(span(t, 0, 0.26));
       const enter = ease(span(t, 0.46, 0.76));
-      const wave = ease(span(t, 0.72, 0.95));
+      const out = ease(span(t, 0.72, 0.95));
+      // One wave: the arm goes up, moves across and back, and comes down again.
+      const wave = ease(span(t, 0.6, 0.72)) * (1 - ease(span(t, 0.9, 1)));
       const side = i % 2 ? 1 : -1;                     // which side the curtain hangs on
-      const edge = 0.4 + 0.035 * Math.sin(peek * Math.PI) * (1 - enter) + 0.05 * enter * (1 - wave * 0.4);   // it is nudged aside
+      const edge = 0.4 + 0.035 * Math.sin(peek * Math.PI) * (1 - enter) + 0.05 * enter * (1 - out * 0.4);   // it is nudged aside
       const mid = lerp(lerp(0.2, 0.4, peek), 0.64, enter);                 // where she stands, measured from the curtain side
       const across = u => (side < 0 ? u : 1 - u);
 
@@ -532,7 +534,7 @@
       if (t > 0) {
         // Solid black, and the same slim build as her, seen from the waist up.
         const U = 2.1;                                 // her full height, in window-widths
-        const bob = Math.sin(T * 5 + i * 2.1) * 0.012 * wave;
+        const bob = 0;
         const lean = (1 - enter) * 0.05 * peek;        // head tipped out first
         const body = (fx, fy) => at(across(mid) + (fx + lean * Math.max(0, fy - 0.6) * 4 * -side) * U, (fy - 0.6) * U + bob);
         const shape = pts => {
@@ -551,7 +553,7 @@
         const both = i % 3 === 0, hand = -side;        // the free hand, away from the curtain
         for (const arm of [1, -1]) {
           const lift = both || arm === hand ? wave : 0;
-          const swing = Math.sin(T * 7 + i * 1.7 + arm) * 0.38 * lift;
+          const swing = Math.sin(span(t, 0.68, 0.92) * Math.PI * 3) * 0.38 * lift;
           const ex = lerp(arm * 0.098, arm * 0.2, lift), ey = lerp(0.655, 0.9, lift);
           const hx = lerp(arm * 0.094, ex + arm * 0.15 * Math.sin(0.15 + swing), lift);
           const hy = lerp(0.5, ey + 0.15 * Math.cos(0.15 + swing), lift);
@@ -625,8 +627,8 @@
       ctx.rect(Math.min(lo[0], hi[0]), lo[1] - 0.05, Math.abs(hi[0] - lo[0]), 1.0 * here * sz + 0.05);
       ctx.clip();
       const nod = who.waves ? 0 : Math.sin(T * 1.6 + i * 2) * 0.012;
-      const wave = who.waves ? ease(span(peopleP, who.at + 0.1, who.at + 0.2)) : 0;
-      const swing = Math.sin(T * 6.5) * 0.3 * wave;
+      const wave = who.waves ? ease(span(peopleP, who.at + 0.1, who.at + 0.18)) * (1 - ease(span(peopleP, who.at + 0.31, who.at + 0.39))) : 0;   // one wave, then the arm rests
+      const swing = Math.sin(span(peopleP, who.at + 0.14, who.at + 0.33) * Math.PI * 3) * 0.3 * wave;
       seg([[-0.045, 0.31], [0.15, 0.3]], 0.085, INK);                          // thigh
       seg([[0.15, 0.3], [0.165, 0.04]], 0.05, INK);                            // shin
       seg([[0.165, 0.03], [0.23, 0.025]], 0.035, INK);                         // foot
