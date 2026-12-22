@@ -56,15 +56,15 @@
   }
 
   // ---- seen from the side, walking to the right ------------------------------
-  function side(c, phase, amp) {
+  function side(c, phase, amp, skip, look) {
     const hip = [-0.008, 0.5], thigh = 0.24, shin = 0.24;
 
     const legs = [1, -1].map(s => {
       // Walking swing, plus a small relaxed stance when she is standing still.
-      const a = s * (Math.sin(phase) * 0.4 * amp + 0.05 * (1 - amp));
+      const a = s * (Math.sin(phase) * (0.4 + 0.08 * skip) * amp + 0.05 * (1 - amp));
       // The knee stays a little soft, and folds as the leg swings through.
       const lift = Math.max(0, s * Math.cos(phase));
-      const bend = amp * (0.1 + 0.62 * lift * lift * (3 - 2 * lift));
+      const bend = amp * (0.1 + (0.62 + 0.5 * skip) * lift * lift * (3 - 2 * lift));
       const kx = hip[0] + Math.sin(a) * thigh, ky = hip[1] - Math.cos(a) * thigh;
       const ax = kx + Math.sin(a - bend) * shin, ay = ky - Math.cos(a - bend) * shin;
       return { kx, ky, ax, ay };
@@ -73,12 +73,12 @@
     c.translate(0, 0.022 - Math.min(legs[0].ay, legs[1].ay));
 
     const leg = l => [
-      () => limb(c, hip[0], hip[1], 0.046, l.kx, l.ky, 0.03),
+      () => limb(c, hip[0], hip[1], 0.05, l.kx, l.ky, 0.03),
       () => limb(c, l.kx, l.ky, 0.03, l.ax, l.ay, 0.016),
       () => limb(c, l.ax, l.ay, 0.014, l.ax + 0.062, l.ay - 0.008, 0.009)
     ];
     const arm = s => {
-      const a = -s * Math.sin(phase) * 0.3 * amp + 0.03;
+      const a = -s * Math.sin(phase) * (0.3 + 0.35 * skip) * amp + 0.03;
       const sx = -0.008, sy = 0.795;
       const ex = sx + Math.sin(a) * 0.16, ey = sy - Math.cos(a) * 0.16;
       const fore = a + 0.1 + 0.16 * amp;
@@ -89,24 +89,32 @@
       ];
     };
     const torso = () => smooth(c, [
-      [0.016, 0.875], [0.03, 0.82], [0.056, 0.752], [0.046, 0.695], [0.036, 0.632],
-      [0.044, 0.565], [0.044, 0.49], [0.0, 0.455], [-0.05, 0.474], [-0.062, 0.535],
-      [-0.046, 0.632], [-0.054, 0.72], [-0.048, 0.81], [-0.024, 0.875]
+      [0.016, 0.875], [0.03, 0.82], [0.066, 0.752], [0.048, 0.695], [0.032, 0.632],
+      [0.046, 0.565], [0.046, 0.49], [0.0, 0.452], [-0.06, 0.474], [-0.08, 0.535],
+      [-0.046, 0.632], [-0.056, 0.72], [-0.048, 0.81], [-0.024, 0.875]
     ]);
     const head = () => c.ellipse(0.008, 0.925, 0.047, 0.061, 0, 0, Math.PI * 2);
+    // Tip something back around the base of her neck, for looking up.
+    const tipped = (angle, paint) => {
+      c.save();
+      c.translate(-0.004, 0.868); c.rotate(angle); c.translate(0.004, -0.868);
+      paint();
+      c.restore();
+    };
 
     group(c, arm(-1));                          // far arm
     group(c, leg(legs[1]));                     // far leg
-    group(c, [torso, head, ...leg(legs[0])]);   // body and near leg, as one form
+    group(c, [torso, ...leg(legs[0])]);         // body and near leg, as one form
+    tipped(look * 0.36, () => group(c, [head]));
     group(c, arm(1));                           // near arm
 
-    // Hair, the one solid patch of ink, streaming back as she walks.
-    const b = Math.sin(phase * 2) * 0.01 * amp - 0.022 * amp;
-    ink(c, () => smooth(c, [
-      [0.046, 0.966], [0.0, 0.996], [-0.05, 0.972], [-0.072, 0.91],
-      [-0.088 + b, 0.84], [-0.125 + b * 2, 0.765], [-0.062 + b, 0.826],
-      [-0.036, 0.885], [-0.012, 0.94], [0.028, 0.956]
-    ]));
+    // Hair: long and wavy, falling down her back and moving a little as she walks.
+    const b = (Math.sin(phase * 2) * 0.006 - 0.008) * amp - 0.012 * skip;
+    tipped(look * 0.2, () => ink(c, () => smooth(c, [
+      [0.04, 0.972], [0.0, 0.993], [-0.05, 0.966], [-0.066, 0.91],
+      [-0.08 + b * 0.5, 0.862], [-0.066 + b, 0.816], [-0.084 + b * 1.5, 0.768], [-0.07 + b * 2, 0.712],
+      [-0.044 + b, 0.728], [-0.04, 0.8], [-0.024, 0.87], [-0.01, 0.93], [0.025, 0.955]
+    ])));
   }
 
   // ---- seen from behind, climbing away from us -------------------------------
@@ -114,7 +122,7 @@
     const leg = s => {
       const lift = Math.max(0, s * Math.sin(phase)) * 0.07 * amp;
       return [
-        () => limb(c, s * 0.042, 0.5, 0.046, s * 0.04, 0.27 + lift * 0.6, 0.03),
+        () => limb(c, s * 0.046, 0.5, 0.05, s * 0.041, 0.27 + lift * 0.6, 0.03),
         () => limb(c, s * 0.04, 0.27 + lift * 0.6, 0.03, s * 0.036, 0.03 + lift, 0.016)
       ];
     };
@@ -127,9 +135,9 @@
     };
     const sway = Math.sin(phase) * 0.006 * amp;
     const torso = () => smooth(c, [
-      [-0.02, 0.87], [-0.066, 0.825], [-0.09, 0.79], [-0.074, 0.71], [-0.06 + sway, 0.632],
-      [-0.074 + sway, 0.565], [-0.084 + sway, 0.51], [-0.05, 0.456], [0, 0.462], [0.05, 0.456],
-      [0.084 + sway, 0.51], [0.074 + sway, 0.565], [0.06 + sway, 0.632], [0.074, 0.71],
+      [-0.02, 0.87], [-0.066, 0.825], [-0.09, 0.79], [-0.074, 0.71], [-0.055 + sway, 0.632],
+      [-0.08 + sway, 0.565], [-0.096 + sway, 0.51], [-0.05, 0.456], [0, 0.462], [0.05, 0.456],
+      [0.096 + sway, 0.51], [0.08 + sway, 0.565], [0.055 + sway, 0.632], [0.074, 0.71],
       [0.09, 0.79], [0.066, 0.825], [0.02, 0.87]
     ]);
 
@@ -146,8 +154,9 @@
 
     // From behind her head is all hair, falling to her shoulder blades.
     ink(c, () => smooth(c, [
-      [0, 0.99], [-0.05, 0.955], [-0.058, 0.89], [-0.07, 0.82], [-0.05, 0.765],
-      [0, 0.75], [0.05, 0.765], [0.07, 0.82], [0.058, 0.89], [0.05, 0.955]
+      [0, 0.99], [-0.05, 0.955], [-0.058, 0.89], [-0.07, 0.83], [-0.06, 0.775], [-0.068, 0.725],
+      [-0.036, 0.7], [-0.016, 0.715], [0.01, 0.698], [0.036, 0.712],
+      [0.068, 0.725], [0.06, 0.775], [0.07, 0.83], [0.058, 0.89], [0.05, 0.955]
     ]));
   }
 
@@ -162,7 +171,7 @@
     c.lineJoin = "round";
     solid = opts.solid !== false;   // solid unless asked for the outline version
     if (opts.view === "back") back(c, opts.phase || 0, opts.amp || 0);
-    else side(c, opts.phase || 0, opts.amp || 0);
+    else side(c, opts.phase || 0, opts.amp || 0, opts.skip || 0, opts.look || 0);
     c.restore();
   };
 })();

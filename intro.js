@@ -38,7 +38,7 @@
   let stage, T, st;            // current stage, total time, time in this stage
   let girl, cam, camFrom;
   let aim, view;               // where the camera is told to look, and where it has glided to
-  let outlineP, detailP, colourP, doorP;
+  let outlineP, detailP, colourP, doorP, treeP, peopleP;
   let raf = 0, last = 0;
 
   function makeText(str, px, weight = 400, spacing = 0.06) {
@@ -94,7 +94,7 @@
     const tagTop = -G * 0.1 - tag.baseline;
     const nameBase = tagTop - cap * 0.42;
     const girlX = margin + wordW + G * 0.48;
-    const houseX = Math.max(W + G * (0.4 - house.LEFT), girlX + G * 8);
+    const houseX = Math.max(W + G * (0.4 - house.LEFT), girlX + G * (13.4 - house.LEFT));
     const door = house.door;
     L = {
       margin, girlX, cap, nameBase, wordW,
@@ -115,12 +115,12 @@
   function reset() {
     stage = "title";
     T = 0; st = 0;
-    girl = { x: L.girlX, y: 0, scale: 1, phase: 0, amp: 0, alpha: 0, view: "side", turn: 0 };
+    girl = { x: L.girlX, y: 0, scale: 1, phase: 0, amp: 0, alpha: 0, view: "side", turn: 0, face: 1, skip: 0, look: 0 };
     cam = { x: W / 2, y: -H * 0.3, s: 1 };
     camFrom = { ...cam };
     aim = { ...cam };
     view = { x: cam.x, y: cam.y, z: Math.log(cam.s) };
-    outlineP = detailP = colourP = doorP = 0;
+    outlineP = detailP = colourP = doorP = treeP = peopleP = 0;
     document.body.classList.remove("inside");
     document.getElementById("inside").setAttribute("aria-hidden", "true");
   }
@@ -144,7 +144,7 @@
   // Straight into her back, until her black shape is all there is to see.
   const camIn = () => {
     const h = G * house.porch.size * 0.72;
-    return { x: girl.x, y: girl.y - h * 0.76, s: Math.hypot(W, H) / (h * 0.05) };
+    return { x: girl.x, y: girl.y - h * 0.86, s: Math.hypot(W, H) / (h * 0.05) };
   };
   function camBlend(a, b, t) {
     cam.x = lerp(a.x, b.x, t);
@@ -160,7 +160,7 @@
     steer(dt);
     Object.assign(aim, cam);
     // ...and the picture glides after it, like a camera with some weight to it.
-    const grip = stage === "enter" ? lerp(4, 40, span(st, 0.6, 2.6)) : 3.2;
+    const grip = stage === "enter" ? lerp(4, 40, span(st, 2.0, 4.6)) : 3.2;
     const k = 1 - Math.exp(-dt * grip);
     view.x += (aim.x - view.x) * k;
     view.y += (aim.y - view.y) * k;
@@ -177,24 +177,38 @@
     }
 
     else if (stage === "walk") {
+      // Her walk has a few beats to it: she sets off, breaks into a skip,
+      // stops to look back the way she came, and walks on.
+      const soft = (from, to) => ease(span(st, from, to));
+      const skip = soft(4.0, 4.6) * (1 - soft(6.8, 7.4));
+      const pause = soft(7.6, 8.4) * (1 - soft(10.0, 10.8));
+      const lookBack = soft(8.5, 9.0) - soft(9.5, 10.0);
+
       const left = L.lookX - girl.x;
-      const speed = L.walkSpeed * Math.min(ease(span(st, 0, 1.6)) * 0.97 + 0.03, clamp(left / (G * 0.7), 0.03, 1));
+      const pace = (1 + 0.45 * skip) * (1 - pause);
+      const speed = L.walkSpeed * Math.min(ease(span(st, 0, 1.6)) * 0.97 + 0.03, clamp(left / (G * 0.7), 0.03, 1)) * pace;
       girl.amp = clamp(speed / L.walkSpeed);
       girl.x = Math.min(L.lookX, girl.x + speed * dt);
-      girl.phase += speed * stride;
+      girl.phase += speed * stride * (1 - 0.2 * skip);       // a skip is a longer, slower step
+      girl.skip = skip;
+      girl.y = -G * 0.085 * skip * Math.pow(Math.cos(girl.phase), 2);   // off the ground between steps
+      girl.face = 1 - 2 * lookBack;                  // 1 = facing the house, -1 = facing back
       const c = camFollow();
       cam.x = c.x; cam.y = c.y; cam.s = 1;
       const done = (girl.x - L.girlX) / (L.lookX - L.girlX);
       outlineP = Math.max(outlineP, span(done, 0.15, 1) * 0.6);
-      if (left < 0.5) { girl.amp = 0; go("look"); }
+      if (left < 0.5) { girl.amp = 0; girl.y = 0; girl.face = 1; girl.skip = 0; go("look"); }
     }
 
     else if (stage === "look") {
       camBlend(camFrom, camWide(), ease(span(st, 0, 3.2)));
+      girl.look = ease(span(st, 0.3, 3.4));         // her head tips back as the whole house comes into view
       outlineP = Math.max(outlineP, lerp(0.6, 1, span(st, 0, 2.4)));
       detailP = span(st, 1.8, 4.6);
       colourP = span(st, 3.4, 7.2);
-      if (st >= 8.6) go("approach");
+      treeP = span(st, 6.8, 10.2);                  // then the trees come up around it
+      peopleP = span(st, 8.8, 10.4);                // and the people of the house come to the windows
+      if (st >= 13) go("approach");
     }
 
     else if (stage === "approach") {
@@ -207,6 +221,7 @@
       girl.scale = lerp(1, house.foot.size, ease(done));   // the steps are a little way off
       camBlend(camFrom, camStairs(), ease(done));
       girl.turn = span(done, 0.9, 1);               // she turns to face the door
+      girl.look = Math.max(0, girl.look - dt * 0.9);
       if (left < 0.5) { girl.turn = 1; girl.view = "back"; go("climb"); }
     }
 
@@ -223,11 +238,11 @@
     }
 
     else if (stage === "enter") {
-      const u = span(st, 0, 2.8);
-      girl.amp = 1 - span(u, 0.5, 0.7);
+      const u = span(st, 0, 4.8);                   // a long, slow move in on the back of her head
+      girl.amp = 1 - span(u, 0.3, 0.45);
       girl.phase += dt * 5.4;
-      girl.scale = house.porch.size * lerp(0.9, 0.72, easeOut(span(u, 0, 0.7)));
-      camBlend(camFrom, camIn(), easeIn(u));
+      girl.scale = house.porch.size * lerp(0.9, 0.72, easeOut(span(u, 0, 0.45)));
+      camBlend(camFrom, camIn(), u * u);
       if (u >= 1) enterHouse();                     // by now her black shape fills the screen
     }
   }
@@ -379,6 +394,7 @@
         drawStroke(s, span(detail ? detailP : outlineP, s.start, s.start + 0.3));
       }
       ctx.globalAlpha = 1;
+      if (layer === 0) drawPeople();
     }
 
     // Light falling across the whole building, and a mist at its feet. Both
@@ -399,6 +415,8 @@
       ctx.restore();
     }
 
+    drawTrees();
+
     // The door opening onto white light.
     if (doorP > 0) {
       const q = house.door.quad;
@@ -415,6 +433,123 @@
       ctx.globalAlpha = 1;
     }
     ctx.restore();
+  }
+
+  // The people of the house, leaning out of some of the upstairs windows to
+  // wave at her. Each is a small dark shape against the lit window.
+  let waveWindows = null;
+  function drawPeople() {
+    if (peopleP <= 0) return;
+    if (!waveWindows) {
+      waveWindows = house.fills
+        .filter(f => f.color === "glass" && f.face !== "tower" && f.pts.length === 5 && f.box.y1 > house.PORCH + 0.2)
+        .filter((f, i) => i % 2 === 0);
+    }
+    const dark = css(mix(NAVY, [0, 0, 0], 0.3));
+    waveWindows.forEach((f, i) => {
+      const up = easeOut(span(peopleP, i * 0.08, i * 0.08 + 0.5));     // they pop up one after another
+      if (up <= 0) return;
+      const [p0, p1, , p3] = f.pts;                    // sill left, top left, sill right
+      const ux = p3[0] - p0[0], uy = p3[1] - p0[1], vx = p1[0] - p0[0], vy = p1[1] - p0[1];
+      const w = Math.hypot(ux, uy), h = Math.hypot(vx, vy);
+      const at = (u, v) => [p0[0] + ux * u + vx * (v * w / h), p0[1] + uy * u + vy * (v * w / h)];   // v in window-widths above the sill
+      const bob = Math.sin(T * 5 + i * 2.1) * 0.02;
+      const rise = up - 1 + bob;                       // below the sill until they stand up
+      ctx.save();
+      ctx.beginPath();                                 // nothing shows below the sill
+      const a = at(-1, 0), b = at(2, 0), c = at(2, 3), d = at(-1, 3);
+      ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]);
+      ctx.clip();
+      ctx.fillStyle = ctx.strokeStyle = dark;
+      // Shoulders and head.
+      ctx.beginPath();
+      for (let k = 0; k <= 16; k++) {
+        const t = (k / 16) * Math.PI;
+        const q = at(0.5 + 0.3 * Math.cos(t), rise * 0.7 + 0.34 * Math.sin(t));
+        k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]);
+      }
+      ctx.fill();
+      const head = at(0.5, rise * 0.7 + 0.47);
+      ctx.beginPath();
+      ctx.arc(head[0], head[1], 0.15 * w, 0, Math.PI * 2);
+      ctx.fill();
+      // One arm up and waving; every third person waves both.
+      ctx.lineWidth = 0.085 * w;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (const side of i % 3 === 0 ? [1, -1] : [i % 2 ? 1 : -1]) {
+        const swing = Math.sin(T * 7 + i * 1.7) * 0.32 * up;
+        const sh = at(0.5 + side * 0.26, rise * 0.7 + 0.2);
+        const el = at(0.5 + side * 0.44, rise * 0.7 + 0.36);
+        const ha = at(0.5 + side * (0.44 + 0.22 * Math.sin(swing)), rise * 0.7 + 0.36 + 0.3 * Math.cos(swing));
+        ctx.beginPath();
+        ctx.moveTo(sh[0], sh[1]); ctx.lineTo(el[0], el[1]); ctx.lineTo(ha[0], ha[1]);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+  }
+
+  // Trees that grow up around the house once it is built: two palms and a
+  // round street tree, in the same blues as the house.
+  function drawTrees() {
+    if (treeP <= 0) return;
+    const grow = i => span(treeP, i * 0.18, i * 0.18 + 0.62);
+    palm(house.LEFT - 0.45, 2.5, -0.12, grow(0));
+    round(house.RIGHT * 0.56, 2.3, grow(1));
+    palm(house.RIGHT + 0.5, 3.3, 0.16, grow(2));
+  }
+  function trunk(x, top, lean, wide) {
+    ctx.fillStyle = css(mix(NAVY, WHITE, 0.3));
+    ctx.beginPath();
+    ctx.moveTo(x - wide, 0);
+    ctx.quadraticCurveTo(x - wide * 0.6 + lean * 0.2, top * 0.5, x + lean - wide * 0.55, top);
+    ctx.lineTo(x + lean + wide * 0.55, top);
+    ctx.quadraticCurveTo(x + wide * 0.6 + lean * 0.2, top * 0.5, x + wide, 0);
+    ctx.closePath();
+    ctx.fill();
+  }
+  function palm(x, height, lean, g) {
+    if (g <= 0) return;
+    const top = height * easeOut(span(g, 0, 0.65));
+    const open = easeOut(span(g, 0.4, 1));
+    trunk(x, top, lean * top / height, 0.07);
+    if (open <= 0) return;
+    const cx = x + lean * top / height, n = 13;
+    for (let k = 0; k < n; k++) {
+      const j = k % 2 ? (n - 1 - (k - 1) / 2) : k / 2;        // outer fronds first, upright ones last
+      const a = lerp(-0.45, Math.PI + 0.45, j / (n - 1));
+      const len = height * 0.36 * open * (0.8 + 0.2 * Math.sin(j * 5.3));
+      const dx = Math.cos(a), dy = Math.sin(a);
+      const ex = cx + dx * len, ey = top + dy * len - len * 0.5 * (1 - Math.abs(dy)) * open;
+      const mx = cx + dx * len * 0.55, my = top + dy * len * 0.55 + len * 0.22;
+      const nx = -dy * len * 0.13, ny = dx * len * 0.13;
+      ctx.fillStyle = css(mix(TEAL, NAVY, [0.45, 0.7, 0.9][j % 3]));
+      ctx.beginPath();
+      ctx.moveTo(cx, top);
+      ctx.quadraticCurveTo(mx + nx, my + ny, ex, ey);
+      ctx.quadraticCurveTo(mx - nx, my - ny, cx, top);
+      ctx.fill();
+    }
+  }
+  function round(x, height, g) {
+    if (g <= 0) return;
+    const top = height * 0.62 * easeOut(span(g, 0, 0.6));
+    const open = easeOut(span(g, 0.35, 1));
+    trunk(x, top, 0, 0.05);
+    if (open <= 0) return;
+    const r = height * 0.3 * open;
+    const puffs = [
+      [0.55, -0.1, 0.8, mix(TEAL, NAVY, 0.6)], [-0.5, -0.15, 0.78, mix(TEAL, NAVY, 0.45)],
+      [0.2, 0.35, 0.95, mix(TEAL, NAVY, 0.3)], [-0.3, 0.5, 0.8, TEAL],
+      [-0.5, 0.75, 0.55, mix(TEAL, WHITE, 0.3)]
+    ];
+    for (const [px, py, pr, colour] of puffs) {
+      ctx.fillStyle = css(colour);
+      ctx.beginPath();
+      ctx.arc(x + px * r, top + r * 0.6 + py * r, pr * r, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // The tagline, and the floor it is pulled down into.
@@ -473,8 +608,10 @@
     }
     if (T < 1.9) return;
     // ...into a line that runs straight across to where she stands, and into her.
-    const head = T < 3.0 ? lerp(L.margin + L.wordW, herLeft(), ease(span(T, 1.9, 3.0))) : herEdge();
-    const tail = pulled < 1 ? wordEnd : lerp(L.margin, herRight(), ease(span(T, 3.2, 4.2)));
+    // It stops inside her body, so nothing pokes out the far side of her.
+    const into = L.girlX - G * 0.02;
+    const head = T < 3.0 ? lerp(L.margin + L.wordW, herLeft(), ease(span(T, 1.9, 3.0))) : Math.min(herEdge(), into);
+    const tail = pulled < 1 ? wordEnd : lerp(L.margin, into, ease(span(T, 3.2, 4.2)));
     if (head <= tail) return;
     ctx.strokeStyle = INK;
     ctx.lineCap = "butt";
@@ -495,7 +632,7 @@
     drawThread();
     if (girl.alpha > 0) {
       const h = G * girl.scale;
-      const o = { phase: girl.phase, amp: girl.amp };
+      const o = { phase: girl.phase, amp: girl.amp, skip: girl.skip, look: girl.look };
       if (girl.turn > 0 && girl.turn < 1) {
         // Turning to face the door: squeeze the side view thin, then open the back view.
         ctx.save();
@@ -511,7 +648,17 @@
           ctx.rect(herLeft() - 2, -G * 1.2, herEdge() - herLeft() + 2, G * 1.3);
           ctx.clip();
         }
-        drawGirl(ctx, girl.x, girl.y, h, { ...o, view: girl.view, alpha: girl.alpha });
+        if (girl.face !== 1) {
+          // Turning: she narrows edge-on, then opens out facing the other way.
+          const wide = Math.max(0.1, Math.abs(girl.face)) * (girl.face < 0 ? -1 : 1);
+          ctx.save();
+          ctx.translate(girl.x, 0);
+          ctx.scale(wide, 1);
+          drawGirl(ctx, 0, girl.y, h, { ...o, view: girl.view, alpha: girl.alpha });
+          ctx.restore();
+        } else {
+          drawGirl(ctx, girl.x, girl.y, h, { ...o, view: girl.view, alpha: girl.alpha });
+        }
         if (arriving) ctx.restore();
       }
     }
