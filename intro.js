@@ -511,9 +511,8 @@
   function drawTrees() {
     if (treeP <= 0) return;
     const grow = i => span(treeP, i * 0.18, i * 0.18 + 0.62);
-    tree(house.LEFT - 0.55, 2.7, grow(0), 1);
-    tree(house.RIGHT * 0.58, 2.2, grow(1), 2);
-    tree(house.RIGHT + 0.55, 3.3, grow(2), 3);
+    tree(house.RIGHT * 0.58, 2.2, grow(0), 2);
+    tree(house.RIGHT + 0.55, 3.3, grow(1), 3);
   }
   // Each clump: where it sits in the crown (across, up), how big, and its tone
   // (0 = deep shade, 1 = mid, 2 = sunlit). Shaded ones are painted first.
