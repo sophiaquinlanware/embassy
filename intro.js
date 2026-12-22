@@ -105,7 +105,7 @@
       houseX,
       lookX: houseX + G * (house.LEFT - 0.9),
       footX: houseX + G * house.foot.x,
-      walkSpeed: G * 0.85,
+      walkSpeed: G * 0.74,
       wideScale: Math.min((H * 0.7) / (G * (house.HEIGHT + 0.2)), (W * 0.92) / (G * (house.RIGHT - house.LEFT + 1.9))),
       stairScale: Math.min(1.3, W / (G * 3)),
       doorScale: Math.min(H / (G * 2.4), W / (G * 1.5)),
@@ -190,7 +190,7 @@
   }
 
   function steer(dt) {
-    const stride = dt * (6.4 / (G * 0.85));          // phase per pixel walked
+    const stride = dt * (9.4 / G);                   // phase per pixel walked: her feet cover the ground they land on
 
     if (stage === "title") {
       girl.alpha = T >= 4.6 ? 1 : 0;              // the line arrives, and she is there: solid black
@@ -354,7 +354,6 @@
     ctx.fill();
   };
 
-  let grain = null;                          // the flecks of the print texture
   let silhouette = null;                     // the whole house as one shape
   function houseShape() {
     if (silhouette) return silhouette;
@@ -431,25 +430,6 @@
         drawPeople();
         drawPorch();
       }
-    }
-
-    // Paper showing through the ink in tiny flecks, as in a hand-pulled print.
-    if (r > 0) {
-      if (!grain) {
-        let n = 7;
-        const rnd = () => { n = (n * 9301 + 49297) % 233280; return n / 233280; };
-        grain = [];
-        for (let i = 0; i < 5200; i++) {
-          grain.push([lerp(house.LEFT, house.RIGHT, rnd()), rnd() * house.HEIGHT, 0.004 + rnd() * 0.009, rnd()]);
-        }
-      }
-      ctx.save();
-      ctx.clip(houseShape());
-      for (const [x, y, d, tone] of grain) {
-        ctx.fillStyle = tone > 0.25 ? css(WHITE, 0.38 * r) : css(NAVY, 0.28 * r);
-        ctx.fillRect(x, y, d, d * (0.6 + tone));
-      }
-      ctx.restore();
     }
 
     drawTrees();

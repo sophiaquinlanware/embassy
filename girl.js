@@ -61,27 +61,34 @@
 
     const legs = [1, -1].map(s => {
       // Walking swing, plus a small relaxed stance when she is standing still.
-      const a = s * (Math.sin(phase) * (0.4 + 0.08 * skip) * amp + 0.05 * (1 - amp));
-      // The knee stays a little soft, and folds as the leg swings through.
+      const a = s * (Math.sin(phase) * (0.33 + 0.08 * skip) * amp + 0.05 * (1 - amp));
+      // An easy, gliding step: the knee stays soft, folds only a little as the
+      // leg swings through, and gives slightly as the foot takes her weight.
       const lift = Math.max(0, s * Math.cos(phase));
-      const bend = amp * (0.1 + (0.62 + 0.5 * skip) * lift * lift * (3 - 2 * lift));
+      const give = Math.max(0, s * Math.sin(phase)) * 0.1;
+      const bend = amp * (0.07 + give + (0.4 + 0.5 * skip) * lift * lift * (3 - 2 * lift));
       const kx = hip[0] + Math.sin(a) * thigh, ky = hip[1] - Math.cos(a) * thigh;
       const ax = kx + Math.sin(a - bend) * shin, ay = ky - Math.cos(a - bend) * shin;
-      return { kx, ky, ax, ay };
+      // The foot rolls: toe up as the heel lands, toe down as she pushes off.
+      const roll = (a - bend) * 0.55 * amp;
+      return { kx, ky, ax, ay, fx: ax + Math.cos(roll) * 0.056, fy: ay - 0.008 + Math.sin(roll) * 0.056 };
     });
-    // Keep her lower foot on the ground.
-    c.translate(0, 0.022 - Math.min(legs[0].ay, legs[1].ay));
+    // Keep her feet on the ground, passing her weight smoothly from one foot to
+    // the other so her body rises and falls gently instead of jolting.
+    const soft = 90;
+    const ground = -Math.log(Math.exp(-soft * legs[0].ay) + Math.exp(-soft * legs[1].ay)) / soft + Math.LN2 / soft * (1 - amp);
+    c.translate(0, 0.022 - ground);
 
     const leg = l => [
-      () => limb(c, hip[0], hip[1], 0.046, l.kx, l.ky, 0.027),
-      () => limb(c, l.kx, l.ky, 0.027, l.ax, l.ay, 0.014),
-      () => limb(c, l.ax, l.ay, 0.013, l.ax + 0.06, l.ay - 0.008, 0.009)
+      () => limb(c, hip[0], hip[1], 0.042, l.kx, l.ky, 0.024),
+      () => limb(c, l.kx, l.ky, 0.024, l.ax, l.ay, 0.013),
+      () => limb(c, l.ax, l.ay, 0.012, l.fx, l.fy, 0.008)
     ];
     const arm = s => {
-      const a = -s * Math.sin(phase) * (0.3 + 0.35 * skip) * amp + 0.03;
+      const a = -s * Math.sin(phase) * (0.24 + 0.35 * skip) * amp + 0.03;
       const sx = -0.008, sy = 0.812;
       const ex = sx + Math.sin(a) * 0.16, ey = sy - Math.cos(a) * 0.16;
-      const fore = a + 0.1 + 0.16 * amp;
+      const fore = a + 0.1 + 0.12 * amp;
       const hx = ex + Math.sin(fore) * 0.15, hy = ey - Math.cos(fore) * 0.15;
       return [
         () => limb(c, sx, sy, 0.019, ex, ey, 0.014),
@@ -122,8 +129,8 @@
     const leg = s => {
       const lift = Math.max(0, s * Math.sin(phase)) * 0.07 * amp;
       return [
-        () => limb(c, s * 0.044, 0.53, 0.046, s * 0.04, 0.28 + lift * 0.6, 0.027),
-        () => limb(c, s * 0.04, 0.28 + lift * 0.6, 0.027, s * 0.036, 0.03 + lift, 0.014)
+        () => limb(c, s * 0.044, 0.53, 0.042, s * 0.04, 0.28 + lift * 0.6, 0.024),
+        () => limb(c, s * 0.04, 0.28 + lift * 0.6, 0.024, s * 0.036, 0.03 + lift, 0.013)
       ];
     };
     const arm = s => {
