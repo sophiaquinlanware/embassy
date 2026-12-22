@@ -4,7 +4,7 @@
 window.EMBASSY = {
   // The big word and the small line under it.
   name: "EMBASSY",
-  tagline: "fully automated luxury commune",
+  tagline: "commune | experimental space | home",
 
   // The house tour film that takes over the screen once you walk in.
   // Use ONE of these and leave the other empty:
