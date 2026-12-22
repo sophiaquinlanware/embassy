@@ -341,6 +341,13 @@
     if (f.color === "red") return css(RED);
     if (f.color === "violet") return css(VIOLET);
     if (f.color === "glass" && f === lamplit()) return css(AMBER);
+    // A party in the top room of the tower: its windows jump from one colour
+    // to the next on a beat, each pane a step out of time with its neighbour.
+    if (f.color === "glass" && f.face === "tower" && b.y1 > 4.7) {
+      const party = [ROSE, VIOLET, AMBER, ROSE, WHITE, RED, VIOLET, GOLD];
+      const beat = Math.floor(performance.now() / 430 + Math.round(b.x1 * 7));
+      return css(party[((beat % party.length) + party.length) % party.length]);
+    }
     if (f.color === "glass") return css(mix(WHITE, TEAL, f.face === "right" ? 0.22 : 0.07));   // cream panes
     return css(NAVY, 0.3);                     // a flat shadow under an overhang
   }
