@@ -459,7 +459,7 @@
     if (!waveWindows) {
       waveWindows = house.fills
         .filter(f => f.color === "glass" && f.face !== "tower" && f.corners && f.box.y1 > house.PORCH + 0.2)
-        .filter((f, i) => i % 2 === 0);
+        .filter((f, i) => i % 6 === 1);                 // just two of them: a quiet house
     }
     return waveWindows;
   }
@@ -557,9 +557,7 @@
     if (chairs <= 0) return;
     const sz = 0.68;                                   // a little smaller than her: they are further back
     const k = 0.8 * sz;                                // the wall has receded a little by the door
-    [{ u: house.ENTRY + 0.46, y: house.PORCH, dir: -1, chair: true, waves: true, hair: true, at: 0.72 },
-     { u: house.ENTRY - 0.46, y: house.PORCH, dir: 1, chair: true, waves: false, hair: false, at: 0.8 },
-     { u: house.ENTRY - 0.36, y: 0.48, dir: 1, chair: false, waves: false, hair: true, at: 0.88 }].forEach((who, i) => {
+    [{ u: house.ENTRY - 0.36, y: 0.48, dir: 1, chair: false, waves: false, hair: true, at: 0.6 }].forEach((who, i) => {
       // The third sits on the steps themselves, off to one side of her path.
       const P = (lx, ly) => house.leftAt(who.u + who.dir * lx * sz, who.y + ly * sz);
       const seg = (pts, wide, colour) => {
@@ -615,7 +613,6 @@
     if (treeP <= 0) return;
     const grow = i => span(treeP, i * 0.18, i * 0.18 + 0.62);
     palm(house.RIGHT * 0.3, 3.1, grow(0), 3);
-    palm(house.RIGHT * 0.66, 2.1, grow(1), 5);
   }
   // The trees in the garden are the real ones: tall spiky palms, each a slim
   // bare trunk that forks near the top into heads of stiff, sword-shaped
