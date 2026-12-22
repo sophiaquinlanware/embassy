@@ -362,6 +362,8 @@ window.EmbassyHouse = (() => {
     LAYERS: 2,
     LEFT: L.P(LEFT_LEN + 0.24, 0)[0],
     RIGHT: R.P(RIGHT_LEN + 0.24, 0)[0],
+    leftAt: (u, y) => L.P(u, y),      // a point on the left street front, for things added later
+    ENTRY,
     foot: at(ENTRY, 0),
     porch: at(ENTRY, PORCH),
     door: {

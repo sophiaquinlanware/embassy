@@ -449,6 +449,7 @@
       ctx.globalAlpha = 1;
       if (layer === 0) {
         drawPeople();
+        drawPorch();
         if (r > 0) {
           // The tower throws a soft shadow along the front beside it.
           ctx.save();
@@ -594,6 +595,61 @@
         const q0 = at(across(edge * fold), 0), q1 = at(across(edge * fold - 0.015), tall);
         ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.stroke();
       }
+      ctx.restore();
+    });
+  }
+
+  // Two of the household sitting out on the porch, one either side of the
+  // door: dark navy chairs, and solid black people in her proportions. They come
+  // out after the windows have filled, then one waves and the other nods.
+  function drawPorch() {
+    const chairs = ease(span(colourP, 0.6, 1));
+    if (chairs <= 0) return;
+    const k = 0.8;                                     // the wall has receded a little by the door
+    [{ u: house.ENTRY + 0.47, dir: -1, waves: true, hair: true, at: 0.78 },
+     { u: house.ENTRY - 0.47, dir: 1, waves: false, hair: false, at: 0.86 }].forEach((who, i) => {
+      const P = (lx, ly) => house.leftAt(who.u + who.dir * lx, house.PORCH + ly);
+      const seg = (pts, wide, colour) => {
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = wide * k;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        pts.forEach(([lx, ly], n) => { const q = P(lx, ly); n ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
+        ctx.stroke();
+      };
+      // The chair: a slatted back, a seat and four slim legs.
+      const wood = css(mix(NAVY, [0, 0, 0], 0.2), chairs);     // dark chairs, to show against the white columns
+      seg([[-0.13, 0.02], [-0.13, 0.62]], 0.022, wood);
+      seg([[-0.09, 0.28], [-0.09, 0.6]], 0.014, wood);
+      seg([[-0.13, 0.6], [-0.07, 0.6]], 0.022, wood);
+      seg([[-0.13, 0.27], [0.1, 0.27]], 0.03, wood);
+      seg([[0.09, 0.02], [0.09, 0.27]], 0.022, wood);
+
+      const here = ease(span(peopleP, who.at, who.at + 0.12));
+      if (here <= 0) return;
+      ctx.save();
+      // She settles into the chair: revealed from the seat upward.
+      const lo = P(-0.4, 0), hi = P(0.5, 0);
+      ctx.beginPath();
+      ctx.rect(Math.min(lo[0], hi[0]), lo[1] - 0.05, Math.abs(hi[0] - lo[0]), 1.0 * here * k + 0.05);
+      ctx.clip();
+      const nod = who.waves ? 0 : Math.sin(T * 1.6) * 0.012;
+      const wave = who.waves ? ease(span(peopleP, who.at + 0.1, who.at + 0.2)) : 0;
+      const swing = Math.sin(T * 6.5) * 0.3 * wave;
+      seg([[-0.045, 0.31], [0.15, 0.3]], 0.085, INK);                          // thigh
+      seg([[0.15, 0.3], [0.165, 0.04]], 0.05, INK);                            // shin
+      seg([[0.165, 0.03], [0.23, 0.025]], 0.035, INK);                         // foot
+      seg([[-0.05, 0.33], [-0.058, 0.47], [-0.05, 0.6]], 0.1, INK);            // body
+      seg([[-0.05, 0.6], [-0.045, 0.68]], 0.04, INK);                          // neck
+      const ex = lerp(0.02, 0.06, wave), ey = lerp(0.46, 0.66, wave);
+      seg([[-0.04, 0.61], [ex, ey], [lerp(0.11, ex + 0.1 * Math.sin(0.3 + swing), wave), lerp(0.35, ey + 0.13 * Math.cos(0.3 + swing), wave)]], 0.034, INK);
+      ctx.fillStyle = INK;
+      const head = P(-0.035 + nod, 0.735 - Math.abs(nod) * 0.5);
+      ctx.beginPath();
+      ctx.ellipse(head[0], head[1], 0.046 * k, 0.057 * k, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (who.hair) seg([[-0.06, 0.77], [-0.09, 0.7], [-0.095, 0.6], [-0.085, 0.52]], 0.05, INK);
       ctx.restore();
     });
   }
