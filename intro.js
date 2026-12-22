@@ -32,6 +32,7 @@
   // ---- everything that depends on the size of the window --------------------
   let W, H, dpr, G;            // G = the woman's height in pixels
   let L;                       // layout: where things sit in the world
+  let flow;                    // the thread, as a list of points from the word to her
   let tag, word;               // the tagline and the big word, as small pictures
 
   // ---- the story's moving parts --------------------------------------------
@@ -112,7 +113,25 @@
     };
   }
 
+  // The thread from the word to her: a loose, wandering line with a few curls
+  // in it, like something drawn in one go without lifting the pen.
+  function makeFlow() {
+    const x0 = L.margin, x1 = L.girlX - G * 0.02, y0 = L.lineY;
+    flow = [];
+    for (let i = 0; i <= 420; i++) {
+      const t = i / 420;
+      const drift = Math.sin(t * Math.PI) * (Math.sin(t * Math.PI * 3.2 + 0.4) * 0.11 + Math.sin(t * Math.PI * 1.3) * 0.07);
+      const curl = ease(span(t, 0.42, 0.56)) * (1 - ease(span(t, 0.84, 0.97)));
+      const turn = span(t, 0.46, 0.95) * Math.PI * 6;
+      flow.push([
+        lerp(x0, x1, t) + G * 0.12 * curl * Math.sin(turn),
+        y0 - G * drift - G * 0.12 * curl * (1 - Math.cos(turn))
+      ]);
+    }
+  }
+
   function reset() {
+    makeFlow();
     stage = "title";
     T = 0; st = 0;
     girl = { x: L.girlX, y: 0, scale: 1, phase: 0, amp: 0, alpha: 0, view: "side", turn: 0, face: 1, skip: 0, look: 0 };
@@ -172,7 +191,7 @@
     const stride = dt * (6.4 / (G * 0.85));          // phase per pixel walked
 
     if (stage === "title") {
-      girl.alpha = T >= 3.0 ? 1 : 0;              // the line arrives, and she is there: solid black
+      girl.alpha = T >= 3.1 ? 1 : 0;              // the line arrives, and she is there: solid black
       if (T >= 4.5) go("walk");
     }
 
@@ -591,7 +610,7 @@
 
   // The big word, and the single straight thread it is pulled into.
   const herLeft = () => L.girlX - G * 0.2, herRight = () => L.girlX + G * 0.2;
-  const herEdge = () => lerp(herLeft(), herRight(), ease(span(T, 3.0, 3.9)));   // how much of her is there yet
+  const herEdge = () => lerp(herLeft(), herRight(), ease(span(T, 3.1, 4.0)));   // how much of her is there yet
   function drawThread() {
     if (T >= 4.2) return;
     const shown = span(T, 0.2, 1.1);
@@ -607,18 +626,21 @@
       ctx.globalAlpha = 1;
     }
     if (T < 1.9) return;
-    // ...into a line that runs straight across to where she stands, and into her.
-    // It stops inside her body, so nothing pokes out the far side of her.
-    const into = L.girlX - G * 0.02;
-    const head = T < 3.0 ? lerp(L.margin + L.wordW, herLeft(), ease(span(T, 1.9, 3.0))) : Math.min(herEdge(), into);
-    const tail = pulled < 1 ? wordEnd : lerp(L.margin, into, ease(span(T, 3.2, 4.2)));
-    if (head <= tail) return;
+    // ...into one flowing line that wanders across to where she stands, curls
+    // over on itself a couple of times, and runs into her.
+    const N = flow.length - 1;
+    const wordAt = L.wordW / (L.girlX - G * 0.02 - L.margin);      // how far along the line the word ends
+    const head = lerp(wordAt, 1, ease(span(T, 1.9, 3.3)));
+    const tail = pulled < 1 ? wordAt * (1 - pulled) : ease(span(T, 3.2, 4.2));
+    const from = Math.round(tail * N), to = Math.round(head * N);
+    if (to <= from) return;
     ctx.strokeStyle = INK;
-    ctx.lineCap = "butt";
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.lineWidth = penWidth() * 1.15;
     ctx.beginPath();
-    ctx.moveTo(tail, L.lineY);
-    ctx.lineTo(head, L.lineY);
+    ctx.moveTo(flow[from][0], flow[from][1]);
+    for (let i = from + 1; i <= to; i++) ctx.lineTo(flow[i][0], flow[i][1]);
     ctx.stroke();
   }
 
@@ -641,7 +663,7 @@
         drawGirl(ctx, 0, girl.y, h, { ...o, view: girl.turn < 0.5 ? "side" : "back", alpha: girl.alpha });
         ctx.restore();
       } else {
-        const arriving = stage === "title" && T < 3.9;
+        const arriving = stage === "title" && T < 4.0;
         if (arriving) {                            // only the part of her the line has reached
           ctx.save();
           ctx.beginPath();
