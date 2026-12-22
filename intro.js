@@ -684,7 +684,7 @@
     if (g <= 0) return;
     const t = groves[seed] || (groves[seed] = plant(seed, height));
     const key = css(mix(NAVY, [0, 0, 0], 0.3));
-    const inks = [css(mix(TEAL, NAVY, 0.72)), css(mix(TEAL, NAVY, 0.3)), css(mix(WHITE, TEAL, 0.5))];
+    const inks = [css([36, 66, 48]), css([62, 104, 66]), css([134, 166, 98])];   // the greens of the palm in the photographs
     const up = easeOut(span(g, 0, 0.5));
 
     // Trunks: the main one from the ground, and a limb out to each other head.
