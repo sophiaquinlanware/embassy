@@ -341,12 +341,13 @@
     if (f.color === "red") return css(RED);
     if (f.color === "violet") return css(VIOLET);
     if (f.color === "glass" && f === lamplit()) return css(AMBER);
-    // A party in the top room of the tower: its windows jump from one colour
-    // to the next on a beat, each pane a step out of time with its neighbour.
-    if (f.color === "glass" && f.face === "tower" && b.y1 > 4.7) {
-      const party = [ROSE, VIOLET, AMBER, ROSE, WHITE, RED, VIOLET, GOLD];
-      const beat = Math.floor(performance.now() / 430 + Math.round(b.x1 * 7));
-      return css(party[((beat % party.length) + party.length) % party.length]);
+    // A party going on quietly in the ground-floor room behind the palm: its
+    // window drifts slowly from one soft colour to the next.
+    if (f.color === "glass" && f === partyWindow()) {
+      const hues = [ROSE, VIOLET, AMBER, GOLD];
+      const at = performance.now() / 2600, k = Math.floor(at) % hues.length;
+      const hue = mix(hues[k], hues[(k + 1) % hues.length], ease(at - Math.floor(at)));
+      return css(mix(mix(WHITE, TEAL, 0.22), hue, 0.42));
     }
     if (f.color === "glass") return css(mix(WHITE, TEAL, f.face === "right" ? 0.22 : 0.07));   // cream panes
     return css(NAVY, 0.3);                     // a flat shadow under an overhang
@@ -478,6 +479,15 @@
       lampWindow = quiet[1] || null;
     }
     return lampWindow;
+  }
+  // The party room: the ground-floor window nearest the corner on the long side.
+  let partyRoom;
+  function partyWindow() {
+    if (partyRoom === undefined) {
+      const low = house.fills.filter(f => f.color === "glass" && f.face === "right" && f.corners && f.box.y2 < 3);
+      partyRoom = low.sort((p, q) => p.box.x1 - q.box.x1)[0] || null;
+    }
+    return partyRoom;
   }
   function waving() {
     if (!waveWindows) {
