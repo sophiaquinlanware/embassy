@@ -191,8 +191,8 @@
     const stride = dt * (6.4 / (G * 0.85));          // phase per pixel walked
 
     if (stage === "title") {
-      girl.alpha = T >= 3.1 ? 1 : 0;              // the line arrives, and she is there: solid black
-      if (T >= 4.5) go("walk");
+      girl.alpha = T >= 4.4 ? 1 : 0;              // the line arrives, and she is there: solid black
+      if (T >= 5.8) go("walk");
     }
 
     else if (stage === "walk") {
@@ -582,7 +582,7 @@
   // The tagline, and the floor it is pulled down into.
   function drawFloor() {
     const fade = span(T, 0.2, 1.1);
-    const wipe = ease(span(T, 1.9, 3.4));               // 0 = all there, 1 = all gone
+    const wipe = ease(span(T, 3.2, 4.7));               // 0 = all there, 1 = all gone
     const edge = L.tag.x + tag.w * wipe;
 
     if (wipe < 1 && fade > 0) {
@@ -595,7 +595,7 @@
     if (wipe <= 0) return;
 
     // Once the words are gone the floor runs on ahead, faster and faster.
-    const tau = Math.max(0, T - 3.4);
+    const tau = Math.max(0, T - 4.7);
     const end = edge + G * (0.5 * tau + 2.2 * tau * tau);
     const left = cam.x - W / 2 / cam.s - 10, right = cam.x + W / 2 / cam.s + 10;
     const a = Math.max(L.floorStart, left), b = Math.min(end, right);
@@ -618,13 +618,13 @@
 
   // The big word, and the single straight thread it is pulled into.
   const herLeft = () => L.girlX - G * 0.2, herRight = () => L.girlX + G * 0.2;
-  const herEdge = () => lerp(herLeft(), herRight(), ease(span(T, 3.1, 4.0)));   // how much of her is there yet
+  const herEdge = () => lerp(herLeft(), herRight(), ease(span(T, 4.4, 5.3)));   // how much of her is there yet
   function drawThread() {
-    if (T >= 4.2) return;
+    if (T >= 5.5) return;
     const shown = span(T, 0.2, 1.1);
     if (shown <= 0) return;
     // The word is pulled away from its far end, letter by letter...
-    const pulled = ease(span(T, 1.9, 3.2));
+    const pulled = ease(span(T, 3.2, 4.5));
     const wordEnd = L.margin + L.wordW * (1 - pulled);
     if (pulled < 1) {
       const keep = Math.ceil(word.canvas.width * (L.wordW / word.w) * (1 - pulled));
@@ -633,13 +633,13 @@
         L.margin, L.nameBase - word.baseline, keep / dpr, word.canvas.height / dpr);
       ctx.globalAlpha = 1;
     }
-    if (T < 1.9) return;
+    if (T < 3.2) return;
     // ...into one flowing line that wanders across to where she stands, curls
     // over on itself a couple of times, and runs into her.
     const N = flow.length - 1;
     const wordAt = L.wordW / (L.girlX - G * 0.02 - L.margin);      // how far along the line the word ends
-    const head = lerp(wordAt, 1, ease(span(T, 1.9, 3.3)));
-    const tail = pulled < 1 ? wordAt * (1 - pulled) : ease(span(T, 3.2, 4.2));
+    const head = lerp(wordAt, 1, ease(span(T, 3.2, 4.6)));
+    const tail = pulled < 1 ? wordAt * (1 - pulled) : ease(span(T, 4.5, 5.5));
     const from = Math.round(tail * N), to = Math.round(head * N);
     if (to <= from) return;
     ctx.strokeStyle = INK;
@@ -671,7 +671,7 @@
         drawGirl(ctx, 0, girl.y, h, { ...o, view: girl.turn < 0.5 ? "side" : "back", alpha: girl.alpha });
         ctx.restore();
       } else {
-        const arriving = stage === "title" && T < 4.0;
+        const arriving = stage === "title" && T < 5.3;
         if (arriving) {                            // only the part of her the line has reached
           ctx.save();
           ctx.beginPath();
