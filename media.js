@@ -36,5 +36,25 @@ window.EMBASSY_MEDIA = [
   {
     "src": "media/gallery/living-room.jpg",
     "kind": "photo"
+  },
+  {
+    "src": "media/gallery/tower.jpg",
+    "kind": "photo"
+  },
+  {
+    "src": "media/gallery/waving.jpg",
+    "kind": "photo"
+  },
+  {
+    "src": "media/gallery/windowsill.jpg",
+    "kind": "photo"
+  },
+  {
+    "src": "media/gallery/purple-bedroom.jpg",
+    "kind": "photo"
+  },
+  {
+    "src": "media/gallery/toilet-paper-sign.jpg",
+    "kind": "photo"
   }
 ];
