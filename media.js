@@ -2,6 +2,10 @@
 // Reorder them by dragging at arrange.html, or move the lines around.
 window.EMBASSY_MEDIA = [
   {
+    "src": "media/gallery/lamp.jpg",
+    "kind": "photo"
+  },
+  {
     "src": "media/gallery/fabric.jpg",
     "kind": "photo"
   },
@@ -39,6 +43,10 @@ window.EMBASSY_MEDIA = [
   },
   {
     "src": "media/gallery/waving.jpg",
+    "kind": "photo"
+  },
+  {
+    "src": "media/gallery/crystal-chandelier.jpg",
     "kind": "photo"
   },
   {
