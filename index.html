@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Embassy</title>
+  <meta name="description" content="Embassy, a communal living co-op in San Francisco.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <h1 class="sr-only">Embassy</h1>
+
+  <!-- The opening animation is drawn here. -->
+  <canvas id="stage" aria-hidden="true"></canvas>
+
+  <!-- What you see once you have walked through the door. -->
+  <section id="inside" aria-hidden="true">
+    <div id="film"></div>
+    <p id="film-note" class="note" hidden>the house tour film goes here</p>
+    <div class="mark">
+      <span class="name">EMBASSY</span>
+      <span class="tag" id="inside-tag"></span>
+    </div>
+    <button type="button" id="replay" class="quiet" aria-label="Play the opening again">again</button>
+  </section>
+
+  <button type="button" id="skip" class="quiet">skip</button>
+
+  <script src="config.js"></script>
+  <script src="house.js"></script>
+  <script src="girl.js"></script>
+  <script src="intro.js"></script>
+</body>
+</html>
