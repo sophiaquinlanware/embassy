@@ -95,7 +95,7 @@
     const tagTop = -G * 0.1 - tag.baseline;
     const nameBase = tagTop - cap * 0.42;
     const girlX = margin + wordW + G * 0.48;
-    const houseX = Math.max(W + G * (0.4 - house.LEFT), girlX + G * (13.4 - house.LEFT));
+    const houseX = Math.max(W + G * (0.4 - house.LEFT), girlX + G * (11.0 - house.LEFT));
     const door = house.door;
     L = {
       margin, girlX, cap, nameBase, wordW,
@@ -105,7 +105,7 @@
       houseX,
       lookX: houseX + G * (house.LEFT - 0.9),
       footX: houseX + G * house.foot.x,
-      walkSpeed: G * 0.74,
+      walkSpeed: G * 0.6,
       wideScale: Math.min((H * 0.7) / (G * (house.HEIGHT + 0.2)), (W * 0.92) / (G * (house.RIGHT - house.LEFT + 1.9))),
       stairScale: Math.min(1.3, W / (G * 3)),
       doorScale: Math.min(H / (G * 2.4), W / (G * 1.5)),
