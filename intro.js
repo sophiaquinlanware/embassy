@@ -551,20 +551,6 @@
       ctx.lineTo(b, 0);
     }
     ctx.stroke();
-
-    // Small stitches under the line, so you can feel the ground moving past.
-    if (b <= a) return;
-    const gap = G * 0.37;
-    ctx.lineWidth = penWidth() * 0.8;
-    ctx.beginPath();
-    for (let k = Math.floor(a / gap); k * gap < b; k++) {
-      const n = Math.abs(Math.sin(k * 91.7) * 43758.5453) % 1;
-      const x = k * gap + n * gap;
-      if (x < a || x > b || n < 0.45) continue;
-      ctx.moveTo(x, G * 0.025);
-      ctx.lineTo(x, G * (0.04 + n * 0.035));
-    }
-    ctx.stroke();
   }
 
   // The big word, and the thread it unravels into.
