@@ -181,7 +181,7 @@
     steer(dt);
     Object.assign(aim, cam);
     // ...and the picture glides after it, like a camera with some weight to it.
-    const grip = stage === "enter" ? lerp(4, 40, span(st, 2.0, 4.6)) : 3.2;
+    const grip = stage === "enter" ? lerp(4, 40, span(st, 1.25, 2.9)) : 3.2;
     const k = 1 - Math.exp(-dt * grip);
     view.x += (aim.x - view.x) * k;
     view.y += (aim.y - view.y) * k;
@@ -255,7 +255,7 @@
     }
 
     else if (stage === "enter") {
-      const u = span(st, 0, 4.8);                   // a long, slow move in on the back of her head
+      const u = span(st, 0, 3.0);                   // a steady move in on the back of her head
       girl.amp = 1 - span(u, 0.3, 0.45);
       girl.phase += dt * 5.4;
       girl.scale = house.porch.size * lerp(0.9, 0.72, easeOut(span(u, 0, 0.45)));
