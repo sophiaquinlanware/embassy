@@ -614,98 +614,83 @@
   function drawTrees() {
     if (treeP <= 0) return;
     const grow = i => span(treeP, i * 0.18, i * 0.18 + 0.62);
-    tree(house.RIGHT * 0.58, 2.2, grow(0), 2);
+    palm(house.RIGHT * 0.3, 3.1, grow(0), 3);
+    palm(house.RIGHT * 0.66, 2.1, grow(1), 5);
   }
-  // Each tree is worked out once: a slim trunk that keeps forking into finer
-  // branches, and a crown of a few hundred soft leaf-dabs with no outlines,
-  // pale where the light from the upper left reaches and deep in the shade.
+  // The trees in the garden are the real ones: tall spiky palms, each a slim
+  // bare trunk that forks near the top into heads of stiff, sword-shaped
+  // leaves. Each is worked out once, then drawn flat like the rest of the print.
   const groves = {};
   function plant(seed, height) {
     let n = seed * 9301 + 49297;
     const rnd = () => { n = (n * 9301 + 49297) % 233280; return n / 233280; };
-    const R = height * 0.34, cy = height * 0.66, fork = height * 0.36;
-    const twigs = [];
-    (function split(x, y, angle, len, wide, depth) {
-      const ex = x + Math.sin(angle) * len, ey = y + Math.cos(angle) * len;
-      twigs.push({ x, y, ex, ey, wide, depth });
-      if (depth >= 4) return;
-      split(ex, ey, angle - 0.3 - rnd() * 0.3, len * 0.74, wide * 0.62, depth + 1);
-      split(ex, ey, angle + 0.3 + rnd() * 0.3, len * 0.74, wide * 0.62, depth + 1);
-      if (depth < 2 && rnd() > 0.4) split(ex, ey, angle + (rnd() - 0.5) * 0.3, len * 0.8, wide * 0.6, depth + 1);
-    })(0, fork * 0.92, (rnd() - 0.5) * 0.16, height * 0.17, 0.04, 0);
-    const lobes = [[0, 0, 1, 0.82], [-0.48, 0.24, 0.6, 0.56], [0.5, 0.14, 0.62, 0.56], [0.04, 0.52, 0.6, 0.52], [-0.2, -0.3, 0.7, 0.45]];
-    const leaves = [];
-    for (let i = 0; i < 620; i++) {
-      const [lx, ly, lw, lh] = lobes[i % lobes.length];
-      const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd());
-      const px = lx + Math.cos(a) * d * lw, py = ly + Math.sin(a) * d * lh;
-      const light = clamp(0.5 + (-px * 0.42 + py * 0.5) + (rnd() - 0.5) * 0.3);
-      leaves.push({ px, py, r: 0.035 + rnd() * 0.055, light, when: rnd() });
+    const lean = (rnd() - 0.5) * 0.16;
+    const top = [lean, height * 0.74];
+    const heads = [{ from: [lean * 0.55, height * 0.5], at: top, size: height * 0.27, main: true }];
+    const side = rnd() < 0.5 ? -1 : 1;
+    heads.push({ from: [lean * 0.6, height * 0.52], at: [lean + side * height * 0.17, height * 0.63], size: height * 0.2 });
+    if (height > 2.6) heads.push({ from: [lean * 0.5, height * 0.42], at: [lean - side * height * 0.15, height * 0.53], size: height * 0.17 });
+    for (const h of heads) {
+      h.leaves = [];
+      for (let k = 0; k < 30; k++) {
+        const a = (k / 30) * Math.PI * 2 + rnd() * 0.2;
+        const up = Math.sin(a);                           // 1 = pointing at the sky, -1 = hanging down
+        h.leaves.push({
+          a, len: h.size * (0.72 + 0.28 * rnd()) * (up < -0.3 ? 0.7 : 1),
+          droop: (1 - up) * 0.1 * Math.sign(Math.cos(a) || 1),
+          wide: 0.034 + rnd() * 0.014,
+          tone: up > 0.25 && Math.cos(a) < 0.35 && rnd() < 0.55 ? 2 : rnd() < 0.5 ? 1 : 0,
+          when: rnd()
+        });
+      }
+      h.leaves.sort((p, q) => p.tone - q.tone);           // shaded leaves first, sunlit ones on top
     }
-    leaves.sort((p, q) => p.light - q.light);           // shade first, sunlit dabs on top
-    return { R, cy, fork, twigs, leaves };
+    return { heads };
   }
-  function tree(x, height, g, seed) {
+  function palm(x, height, g, seed) {
     if (g <= 0) return;
     const t = groves[seed] || (groves[seed] = plant(seed, height));
-    const bark = css(mix(NAVY, [0, 0, 0], 0.25));
-    const up = easeOut(span(g, 0, 0.45));
+    const key = css(mix(NAVY, [0, 0, 0], 0.3));
+    const inks = [css(mix(TEAL, NAVY, 0.72)), css(mix(TEAL, NAVY, 0.3)), css(mix(WHITE, TEAL, 0.5))];
+    const up = easeOut(span(g, 0, 0.5));
 
-    // Trunk: slim, and a little wider at the foot.
-    ctx.fillStyle = bark;
-    ctx.beginPath();
-    ctx.moveTo(x - 0.06, 0);
-    ctx.quadraticCurveTo(x - 0.022, t.fork * up * 0.4, x - 0.02, t.fork * up);
-    ctx.lineTo(x + 0.02, t.fork * up);
-    ctx.quadraticCurveTo(x + 0.022, t.fork * up * 0.4, x + 0.06, 0);
-    ctx.fill();
-
-    // Branches, each level reaching out after the one before.
-    ctx.strokeStyle = bark;
+    // Trunks: the main one from the ground, and a limb out to each other head.
+    ctx.strokeStyle = key;
     ctx.lineCap = "round";
-    for (const w of t.twigs) {
-      const out = easeOut(span(g, 0.3 + w.depth * 0.07, 0.5 + w.depth * 0.07));
-      if (out <= 0) continue;
-      ctx.lineWidth = w.wide;
+    for (const h of t.heads) {
+      const from = h.main ? [0, 0] : h.from;
+      const rise = h.main ? up : easeOut(span(g, 0.3, 0.6));
+      if (rise <= 0) continue;
+      ctx.lineWidth = h.main ? 0.085 : 0.06;
       ctx.beginPath();
-      ctx.moveTo(x + w.x, w.y);
-      ctx.lineTo(x + lerp(w.x, w.ex, out), lerp(w.y, w.ey, out));
+      ctx.moveTo(x + from[0], from[1]);
+      ctx.quadraticCurveTo(x + from[0], lerp(from[1], h.at[1], 0.6 * rise), x + lerp(from[0], h.at[0], rise), lerp(from[1], h.at[1], rise));
       ctx.stroke();
     }
 
-    // The crown, printed flat like the house: one pale ink for the leaves, a
-    // darker one for their shaded underside, and a bold key line round the lot.
-    const out = easeOut(span(g, 0.45, 1));
-    if (out <= 0) return;
-    const lobes = [[0, 0.05, 0.62], [-0.55, -0.05, 0.46], [0.55, 0.0, 0.48], [-0.25, 0.48, 0.5], [0.3, 0.5, 0.46], [0, -0.3, 0.5], [-0.75, 0.3, 0.3], [0.78, 0.34, 0.3]];
-    const each = (grow, dx, dy, paint) => {
-      lobes.forEach(([lx, ly, lr], n) => {
-        const o = easeOut(span(out, n * 0.07, n * 0.07 + 0.45));
-        if (o <= 0) return;
-        ctx.beginPath();
-        ctx.arc(x + (lx + dx) * t.R, t.cy + (ly + dy) * t.R, Math.max(0, lr * o + grow) * t.R, 0, Math.PI * 2);
-        paint();
-      });
+    // Heads of leaves, opening out from the middle of each.
+    const blade = (h, l, grow, extra) => {
+      const len = l.len * grow + extra;
+      const tx = x + h.at[0] + Math.cos(l.a) * len, ty = h.at[1] + Math.sin(l.a) * len - Math.abs(l.droop) * len;
+      const nx = -Math.sin(l.a) * (l.wide + extra), ny = Math.cos(l.a) * (l.wide + extra);
+      ctx.beginPath();
+      ctx.moveTo(x + h.at[0] + nx, h.at[1] + ny);
+      ctx.quadraticCurveTo(x + h.at[0] + Math.cos(l.a) * len * 0.6 + nx * 0.7, h.at[1] + Math.sin(l.a) * len * 0.6 + ny * 0.7, tx, ty);
+      ctx.quadraticCurveTo(x + h.at[0] + Math.cos(l.a) * len * 0.6 - nx * 0.7, h.at[1] + Math.sin(l.a) * len * 0.6 - ny * 0.7, x + h.at[0] - nx, h.at[1] - ny);
+      ctx.fill();
     };
-    const key = css(mix(NAVY, [0, 0, 0], 0.3));
-    ctx.fillStyle = key;
-    each(0.045, 0, 0, () => ctx.fill());                  // the outline, as a slightly larger shape behind
-    ctx.fillStyle = css(mix(TEAL, NAVY, 0.25));               // the shaded underside
-    each(0, 0, 0, () => ctx.fill());
-    ctx.save();                                           // the lit leaves, kept inside the crown
-    ctx.beginPath();
-    lobes.forEach(([lx, ly, lr], n) => {
-      const o = easeOut(span(out, n * 0.07, n * 0.07 + 0.45));
-      if (o > 0) { ctx.moveTo(x + lx * t.R + lr * o * t.R, t.cy + ly * t.R); ctx.arc(x + lx * t.R, t.cy + ly * t.R, lr * o * t.R, 0, Math.PI * 2); }
-    });
-    ctx.clip();
-    ctx.fillStyle = css(mix(WHITE, TEAL, 0.5));
-    each(-0.03, -0.1, 0.15, () => ctx.fill());
-    ctx.fillStyle = css(WHITE, 0.85);                     // a few flecks of light on top
-    for (const l of t.leaves.slice(-26)) {
-      ctx.fillRect(x + l.px * 0.8 * t.R, t.cy + (l.py * 0.6 + 0.25) * t.R, l.r * 0.5 * t.R, l.r * 0.28 * t.R);
+    for (const h of t.heads) {
+      const open = span(g, h.main ? 0.45 : 0.55, 1);
+      if (open <= 0) continue;
+      for (const l of h.leaves) {
+        const grow = easeOut(span(open, l.when * 0.5, l.when * 0.5 + 0.5));
+        if (grow <= 0) continue;
+        ctx.fillStyle = key;
+        blade(h, l, grow, 0.014);                         // the key line, as a slightly larger blade behind
+        ctx.fillStyle = inks[l.tone];
+        blade(h, l, grow, 0);
+      }
     }
-    ctx.restore();
   }
 
   // The tagline, and the floor it is pulled down into.
