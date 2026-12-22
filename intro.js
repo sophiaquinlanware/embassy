@@ -289,8 +289,8 @@
       camBlend(camFrom, camWide(), ease(span(st, 0, 3.2)));
       outlineP = Math.max(outlineP, lerp(0.6, 1, span(st, 0, 2.4)));
       detailP = span(st, 1.8, 4.6);
-      colourP = ease(span(st, 3.4, 6.4));
-      if (st >= 7.4) go("approach");
+      colourP = span(st, 3.4, 7.2);
+      if (st >= 8.6) go("approach");
     }
 
     else if (stage === "approach") {
@@ -350,52 +350,166 @@
     ctx.stroke();
   }
 
+  // ---- lighting the house ---------------------------------------------------
+  // Every colour is a blend of the same three: teal, navy and white.
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const css = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
+  const TEAL = rgb(cfg.colors.teal), NAVY = rgb(cfg.colors.navy), WHITE = rgb(cfg.colors.white);
+
+  function across(x1, x2, stops) {           // a blend running left to right
+    const g = ctx.createLinearGradient(x1, 0, x2, 0);
+    stops.forEach(([at, c, a]) => g.addColorStop(at, css(c, a === undefined ? 1 : a)));
+    return g;
+  }
+  function upward(y1, y2, stops) {           // a blend running bottom to top
+    const g = ctx.createLinearGradient(0, y1, 0, y2);
+    stops.forEach(([at, c, a]) => g.addColorStop(at, css(c, a === undefined ? 1 : a)));
+    return g;
+  }
+
+  // How one shape of the house looks once it is lit. The light comes from the
+  // upper left: the left front is bright, the right front is in soft shade,
+  // and the round tower turns from light to dark across its curve.
+  function lit(f) {
+    const b = f.box, R = house.TOWER;
+    const stone = f.color === "white" && b.y2 <= house.PORCH + 0.4 && f.face !== "tower";
+    if (f.color === "teal") {
+      if (f.face === "tower") return across(-R, R, [[0, mix(TEAL, NAVY, 0.2)], [0.3, mix(TEAL, WHITE, 0.5)], [0.62, TEAL], [1, mix(TEAL, NAVY, 0.5)]]);
+      if (f.face === "left") return across(b.x1, b.x2, [[0, mix(TEAL, WHITE, 0.42)], [1, mix(TEAL, WHITE, 0.1)]]);
+      return across(b.x1, b.x2, [[0, mix(TEAL, NAVY, 0.28)], [1, mix(mix(TEAL, NAVY, 0.45), WHITE, 0.12)]]);
+    }
+    if (stone) {
+      const dark = f.face === "right" ? 0.12 : 0;
+      return upward(b.y1, b.y2, [[0, mix(WHITE, NAVY, 0.3 + dark)], [1, mix(WHITE, NAVY, 0.08 + dark)]]);
+    }
+    if (f.color === "white") {
+      if (f.face === "tower") return across(-R - 0.3, R + 0.3, [[0, mix(WHITE, NAVY, 0.1)], [0.3, WHITE], [1, mix(WHITE, NAVY, 0.32)]]);
+      if (f.face === "right") return css(mix(WHITE, NAVY, 0.2));
+      return upward(b.y1, b.y2, [[0, mix(WHITE, TEAL, 0.14)], [1, WHITE]]);
+    }
+    if (f.color === "navy" || f.color === "door") {
+      return css(f.face === "right" ? mix(NAVY, [0, 0, 0], 0.18) : mix(NAVY, TEAL, 0.15));
+    }
+    if (f.color === "glass") {
+      // A window with the lights on: bright at the sill, sky-dark at the top.
+      return upward(b.y1, b.y2, [[0, WHITE], [0.35, mix(WHITE, TEAL, 0.28)], [0.75, mix(TEAL, NAVY, 0.35)], [1, mix(NAVY, TEAL, 0.2)]]);
+    }
+    return upward(b.y1, b.y2, [[0, NAVY, 0], [1, NAVY, 0.4]]);     // shade under an overhang
+  }
+
+  let silhouette = null;                     // the whole house as one shape
+  function houseShape() {
+    if (silhouette) return silhouette;
+    silhouette = new Path2D();
+    for (const f of house.fills) {
+      if (f.color === "shade") continue;
+      f.pts.forEach((p, i) => (i ? silhouette.lineTo(p[0], p[1]) : silhouette.moveTo(p[0], p[1])));
+      silhouette.closePath();
+    }
+    return silhouette;
+  }
+
   function drawHouse() {
     if (outlineP <= 0) return;
+    const r = colourP;                       // 0 = line drawing, 1 = fully lit
     ctx.save();
     ctx.translate(L.houseX, 0);
     ctx.scale(G, -G);                       // house units, with up as up
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
+    // A soft halo of light in the air around the house.
+    if (r > 0) {
+      const halo = ctx.createRadialGradient(-0.4, 3.4, 0.5, -0.4, 3.4, 6.5);
+      halo.addColorStop(0, css(mix(WHITE, TEAL, 0.45), 0.5 * r));
+      halo.addColorStop(1, css(mix(WHITE, TEAL, 0.45), 0));
+      ctx.fillStyle = halo;
+      ctx.fillRect(-7, -1, 14, 11);
+      ctx.fillStyle = "#fff";               // but nothing below the pavement
+      ctx.fillRect(-7, -1, 14, 1);
+    }
+
+    const glow = 0.2 * G * cam.s * dpr;      // how far window light spreads
     for (let layer = 0; layer < house.LAYERS; layer++) {
-      // Shapes are always painted in paper white first, so nearer parts hide
-      // the lines behind them; their real colour is laid over that later.
       for (const f of house.fills) {
         if (f.layer !== layer) continue;
+        if (f.color === "shade" && r <= 0) continue;
         ctx.beginPath();
         f.pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
         ctx.closePath();
-        ctx.fillStyle = "#fff";
-        ctx.fill();
-        if (colourP > 0 && f.color !== "white") {
-          ctx.globalAlpha = colourP;
-          ctx.fillStyle = cfg.colors[f.color];
+        if (f.color !== "shade") {
+          // Paper white first, so nearer parts hide the lines behind them.
+          ctx.fillStyle = "#fff";
           ctx.fill();
-          ctx.globalAlpha = 1;
         }
+        if (r <= 0) continue;
+        if (f.color === "glass") {
+          // Windows start dark, then come on one by one and spill their light.
+          const on = ease(span(r, 0.35 + f.order * 0.4, 0.65 + f.order * 0.4));
+          ctx.globalAlpha = Math.min(1, r * 2);
+          ctx.fillStyle = css(mix(NAVY, TEAL, 0.1));
+          ctx.fill();
+          if (on > 0) {
+            ctx.globalAlpha = on;
+            ctx.shadowColor = css(mix(WHITE, TEAL, 0.2), 0.9);
+            ctx.shadowBlur = glow;
+            ctx.fillStyle = lit(f);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.shadowColor = "transparent";
+          }
+        } else {
+          ctx.globalAlpha = f.color === "shade" ? r : Math.min(1, r * 1.6);
+          ctx.fillStyle = lit(f);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
       }
+      // The pen lines soften as the light comes up, but never quite vanish.
       ctx.strokeStyle = INK;
       for (const s of house.strokes) {
         if (s.layer !== layer) continue;
         const detail = s.phase === "detail";
+        ctx.globalAlpha = lerp(1, detail ? 0.16 : 0.34, r);
         ctx.lineWidth = (penWidth() * (detail ? 0.6 : 1)) / G;
         drawStroke(s, span(detail ? detailP : outlineP, s.start, s.start + 0.3));
       }
+      ctx.globalAlpha = 1;
+    }
+
+    // Light falling across the whole building, and a mist at its feet. Both
+    // are kept inside the outline of the house, so only the house is lit.
+    if (r > 0) {
+      ctx.save();
+      ctx.clip(houseShape());
+      ctx.globalCompositeOperation = "screen";
+      const sun = ctx.createLinearGradient(house.LEFT, house.HEIGHT, house.RIGHT * 0.4, 0.5);
+      sun.addColorStop(0, css(WHITE, 0.6 * r));
+      sun.addColorStop(0.5, css(WHITE, 0.14 * r));
+      sun.addColorStop(1, css(WHITE, 0));
+      ctx.fillStyle = sun;
+      ctx.fillRect(-7, 0, 14, 8);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = upward(0, 2.2, [[0, WHITE, 0.5 * r], [1, WHITE, 0]]);
+      ctx.fillRect(-7, 0, 14, 2.2);
+      ctx.restore();
     }
 
     // The door opening onto white light.
     if (doorP > 0) {
       const q = house.door.quad;
       ctx.globalAlpha = doorP;
+      ctx.shadowColor = css(WHITE, 0.95);
+      ctx.shadowBlur = glow * 2.5;
       ctx.fillStyle = cfg.colors.white;
       ctx.beginPath();
       q.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
       ctx.closePath();
       ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowColor = "transparent";
       ctx.globalAlpha = 1;
-      ctx.lineWidth = penWidth() / G;
-      ctx.stroke();
     }
     ctx.restore();
   }

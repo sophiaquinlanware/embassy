@@ -10,7 +10,9 @@
 // corner of the building and y = 0 is the pavement, with y going up.
 //
 // The drawing is a list of pen strokes (lines) and colour shapes (fills), in
-// two layers: the walls first, then the tower in front of them. intro.js draws
+// two layers: the walls first, then the tower in front of them. Each shape
+// has a role (teal wall, white trim, navy accent, glass, door, shade) that
+// intro.js uses to light the finished house. intro.js draws
 // the strokes a bit at a time so the house sketches itself, then lets the
 // colour in.
 
@@ -44,7 +46,7 @@ window.EmbassyHouse = (() => {
       P,
       size: u => 1 / (1 + shrink * u),
       line: (pts, phase) => line(map(pts), phase),
-      fill: (pts, color) => fill(map(pts), color)
+      fill: (pts, color) => { fill(map(pts), color); fills[fills.length - 1].face = side < 0 ? "left" : "right"; }
     };
   }
 
@@ -55,7 +57,7 @@ window.EmbassyHouse = (() => {
   function win(F, u1, y1, u2, y2, opts = {}) {
     const f = 0.07;
     F.fill(box(u1 - f, y1 - f, u2 + f, y2 + f), "white");
-    F.fill(box(u1, y1, u2, y2), "navy");
+    F.fill(box(u1, y1, u2, y2), "glass");
     F.line(box(u1 - f, y1 - f, u2 + f, y2 + f));
     F.line(box(u1, y1, u2, y2), "detail");
     F.line([[u1, (y1 + y2) / 2], [u2, (y1 + y2) / 2]], "detail");       // sash
@@ -83,6 +85,8 @@ window.EmbassyHouse = (() => {
   // What both street fronts share: wall, belt, cornice, stonework, fence.
   function wall(F, len, gap) {
     F.fill(box(0, PORCH, len, EAVES), "teal");
+    F.fill(box(0, 5.2, len, 5.74), "shade");            // shadow under the cornice
+    F.fill(box(0, 2.5, len, 2.88), "shade");            // and under the belt
     F.fill(box(0, 0, len, PORCH), "white");
     F.line([[len, 0], [len, EAVES]]);
     F.line([[0, PORCH], [len, PORCH]]);
@@ -138,7 +142,7 @@ window.EmbassyHouse = (() => {
   // The small square window with a round medallion in it.
   L.fill(box(ENTRY - 0.34, 4.9, ENTRY + 0.34, 5.56), "white");
   L.fill(box(ENTRY - 0.24, 5.0, ENTRY + 0.24, 5.46), "navy");
-  L.fill(circle(ENTRY, 5.23, 0.17, 24), "white");
+  L.fill(circle(ENTRY, 5.23, 0.17, 24), "glass");
   L.line(box(ENTRY - 0.34, 4.9, ENTRY + 0.34, 5.56));
   L.line(box(ENTRY - 0.24, 5.0, ENTRY + 0.24, 5.46), "detail");
   L.line(circle(ENTRY, 5.23, 0.17, 24), "detail");
@@ -149,7 +153,8 @@ window.EmbassyHouse = (() => {
   }
 
   // Door, with a window over it.
-  L.fill(box(DOOR.u1, DOOR.bottom, DOOR.u2, DOOR.top), "navy");
+  L.fill(box(ENTRY - 0.72, PORCH, ENTRY + 0.72, 2.62), "shade");     // the porch is in shadow
+  L.fill(box(DOOR.u1, DOOR.bottom, DOOR.u2, DOOR.top), "door");
   L.line(box(DOOR.u1, DOOR.bottom, DOOR.u2, DOOR.top));
   L.line([[DOOR.u1, 2.16], [DOOR.u2, 2.16]], "detail");
   L.line([[ENTRY, DOOR.bottom], [ENTRY, 2.16]], "detail");
@@ -255,7 +260,7 @@ window.EmbassyHouse = (() => {
     // Three tall windows with white columns between them.
     fill(pane(-RAD + 0.04, y1 - 0.08, RAD - 0.04, y2 + 0.08), "white");
     for (const [a, b] of [[-RAD + 0.08, -0.46], [-0.32, 0.32], [0.46, RAD - 0.08]]) {
-      fill(pane(a, y1, b, y2), "navy");
+      fill(pane(a, y1, b, y2), "glass");
       line(pane(a, y1, b, y2));
       const mid = y1 + (y2 - y1) * 0.55;
       line([[a, mid - sag(a, RAD)], [b, mid - sag(b, RAD)]], "detail");
@@ -305,13 +310,22 @@ window.EmbassyHouse = (() => {
     }
   }
 
+  // Note where each shape sits, so it can be lit properly later.
+  for (const f of fills) {
+    if (f.layer === 1) f.face = "tower";
+    const xs = f.pts.map(p => p[0]), ys = f.pts.map(p => p[1]);
+    f.box = { x1: Math.min(...xs), x2: Math.max(...xs), y1: Math.min(...ys), y2: Math.max(...ys) };
+    // A steady number between 0 and 1 for each shape, used to stagger the lights.
+    f.order = Math.abs((Math.sin(f.box.x1 * 37.7 + f.box.y1 * 91.3) * 43758.5453) % 1);
+  }
+
   // Where the story happens: the foot of the steps, the top of them, the door.
   const at = (u, y) => { const p = L.P(u, y); return { x: p[0], y: p[1], size: L.size(u) }; };
   const doorQuad = [L.P(DOOR.u1, DOOR.bottom), L.P(DOOR.u1, DOOR.top), L.P(DOOR.u2, DOOR.top), L.P(DOOR.u2, DOOR.bottom)];
   const doorMid = L.P(ENTRY, (DOOR.bottom + DOOR.top) / 2);
 
   return {
-    strokes, fills, HEIGHT,
+    strokes, fills, HEIGHT, PORCH, TOWER: RAD,
     LAYERS: 2,
     LEFT: L.P(LEFT_LEN + 0.24, 0)[0],
     RIGHT: R.P(RIGHT_LEN + 0.24, 0)[0],
