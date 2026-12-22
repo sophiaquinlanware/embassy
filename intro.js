@@ -605,10 +605,13 @@
   function drawPorch() {
     const chairs = ease(span(colourP, 0.6, 1));
     if (chairs <= 0) return;
-    const k = 0.8;                                     // the wall has receded a little by the door
-    [{ u: house.ENTRY + 0.47, dir: -1, waves: true, hair: true, at: 0.78 },
-     { u: house.ENTRY - 0.47, dir: 1, waves: false, hair: false, at: 0.86 }].forEach((who, i) => {
-      const P = (lx, ly) => house.leftAt(who.u + who.dir * lx, house.PORCH + ly);
+    const sz = 0.68;                                   // a little smaller than her: they are further back
+    const k = 0.8 * sz;                                // the wall has receded a little by the door
+    [{ u: house.ENTRY + 0.46, y: house.PORCH, dir: -1, chair: true, waves: true, hair: true, at: 0.72 },
+     { u: house.ENTRY - 0.46, y: house.PORCH, dir: 1, chair: true, waves: false, hair: false, at: 0.8 },
+     { u: house.ENTRY - 0.36, y: 0.48, dir: 1, chair: false, waves: false, hair: true, at: 0.88 }].forEach((who, i) => {
+      // The third sits on the steps themselves, off to one side of her path.
+      const P = (lx, ly) => house.leftAt(who.u + who.dir * lx * sz, who.y + ly * sz);
       const seg = (pts, wide, colour) => {
         ctx.strokeStyle = colour;
         ctx.lineWidth = wide * k;
@@ -620,11 +623,13 @@
       };
       // The chair: a slatted back, a seat and four slim legs.
       const wood = css(mix(NAVY, [0, 0, 0], 0.2), chairs);     // dark chairs, to show against the white columns
-      seg([[-0.13, 0.02], [-0.13, 0.62]], 0.022, wood);
-      seg([[-0.09, 0.28], [-0.09, 0.6]], 0.014, wood);
-      seg([[-0.13, 0.6], [-0.07, 0.6]], 0.022, wood);
-      seg([[-0.13, 0.27], [0.1, 0.27]], 0.03, wood);
-      seg([[0.09, 0.02], [0.09, 0.27]], 0.022, wood);
+      if (who.chair) {
+        seg([[-0.13, 0.02], [-0.13, 0.62]], 0.022, wood);
+        seg([[-0.09, 0.28], [-0.09, 0.6]], 0.014, wood);
+        seg([[-0.13, 0.6], [-0.07, 0.6]], 0.022, wood);
+        seg([[-0.13, 0.27], [0.1, 0.27]], 0.03, wood);
+        seg([[0.09, 0.02], [0.09, 0.27]], 0.022, wood);
+      }
 
       const here = ease(span(peopleP, who.at, who.at + 0.12));
       if (here <= 0) return;
@@ -632,9 +637,9 @@
       // She settles into the chair: revealed from the seat upward.
       const lo = P(-0.4, 0), hi = P(0.5, 0);
       ctx.beginPath();
-      ctx.rect(Math.min(lo[0], hi[0]), lo[1] - 0.05, Math.abs(hi[0] - lo[0]), 1.0 * here * k + 0.05);
+      ctx.rect(Math.min(lo[0], hi[0]), lo[1] - 0.05, Math.abs(hi[0] - lo[0]), 1.0 * here * sz + 0.05);
       ctx.clip();
-      const nod = who.waves ? 0 : Math.sin(T * 1.6) * 0.012;
+      const nod = who.waves ? 0 : Math.sin(T * 1.6 + i * 2) * 0.012;
       const wave = who.waves ? ease(span(peopleP, who.at + 0.1, who.at + 0.2)) : 0;
       const swing = Math.sin(T * 6.5) * 0.3 * wave;
       seg([[-0.045, 0.31], [0.15, 0.3]], 0.085, INK);                          // thigh

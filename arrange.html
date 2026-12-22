@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Arrange the pictures</title>
+  <style>
+    /* A working page, not part of the public site: drag the pictures into order. */
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #000; color: #fff; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 14px; letter-spacing: 0.03em; }
+    header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 16px max(20px, 4vw); background: #000; border-bottom: 1px solid #34336b; }
+    h1 { font-size: 14px; font-weight: 700; letter-spacing: 0.14em; margin: 0; }
+    #status { flex: 1; min-width: 12em; }
+    button, a.btn { font: inherit; color: #000; background: #fff; border: 0; padding: 9px 18px; cursor: pointer; text-decoration: none; letter-spacing: 0.08em; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    a.btn.quiet { background: none; color: #fff; border: 1px solid #fff; }
+    #grid { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 900px; margin: 0 auto; padding: 20px; }
+    #grid li { position: relative; aspect-ratio: 1; background: #161616; cursor: grab; overflow: hidden; outline: 2px solid transparent; }
+    #grid li img, #grid li video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+    #grid li .n { position: absolute; top: 6px; left: 6px; background: #000; color: #fff; padding: 2px 7px; font-size: 12px; }
+    #grid li.moving { opacity: 0.35; }
+    #grid li.over { outline-color: #1c9fa6; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ARRANGE THE PICTURES</h1>
+    <span id="status">Drag a picture onto the place you want it.</span>
+    <button type="button" id="save" disabled>save order</button>
+    <a class="btn quiet" href="index.html">back to the site</a>
+  </header>
+  <ul id="grid"></ul>
+
+  <script src="media.js"></script>
+  <script>
+    const grid = document.getElementById("grid");
+    const save = document.getElementById("save");
+    const status = document.getElementById("status");
+    let moving = null;
+
+    for (const item of window.EMBASSY_MEDIA || []) {
+      const li = document.createElement("li");
+      li.draggable = true;
+      li.dataset.src = item.src;
+      const pic = document.createElement(item.kind === "video" ? "video" : "img");
+      pic.src = item.src;
+      if (item.kind === "video") { pic.muted = true; pic.preload = "metadata"; }
+      const n = document.createElement("span");
+      n.className = "n";
+      li.append(pic, n);
+      grid.append(li);
+    }
+    const number = () => [...grid.children].forEach((li, i) => { li.querySelector(".n").textContent = i + 1; });
+    number();
+
+    const changed = () => {
+      number();
+      save.disabled = false;
+      status.textContent = "Not saved yet.";
+    };
+    // Put the picture being moved where `target` is, shifting the others along.
+    const place = target => {
+      if (!moving || !target || target === moving) return;
+      const all = [...grid.children];
+      grid.insertBefore(moving, all.indexOf(moving) < all.indexOf(target) ? target.nextSibling : target);
+      changed();
+    };
+
+    grid.addEventListener("dragstart", e => {
+      moving = e.target.closest("li");
+      moving.classList.add("moving");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", moving.dataset.src);
+    });
+    grid.addEventListener("dragover", e => {
+      e.preventDefault();
+      const over = e.target.closest("li");
+      grid.querySelectorAll(".over").forEach(li => li.classList.remove("over"));
+      if (over && over !== moving) over.classList.add("over");
+    });
+    grid.addEventListener("drop", e => {
+      e.preventDefault();
+      place(e.target.closest("li"));
+    });
+    grid.addEventListener("dragend", () => {
+      grid.querySelectorAll(".over, .moving").forEach(li => li.classList.remove("over", "moving"));
+      moving = null;
+    });
+
+    save.addEventListener("click", async () => {
+      save.disabled = true;
+      status.textContent = "Saving…";
+      try {
+        const res = await fetch("/save-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify([...grid.children].map(li => li.dataset.src))
+        });
+        const out = await res.json();
+        if (!out.ok) throw new Error(out.error);
+        status.textContent = out.pushed ? "Saved, and sent to GitHub." : "Saved on this computer. It could not be sent to GitHub.";
+      } catch (err) {
+        status.textContent = "Could not save: " + (err.message || "the preview server is not running") + ".";
+        save.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
