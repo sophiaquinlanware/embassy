@@ -189,9 +189,18 @@ window.EmbassyHouse = (() => {
       for (const d of [0.047, 0.093]) L.line([[c1 + d, 1.56], [c1 + d, 2.48]], "detail");
     }
   }
-  // The lantern hanging in the porch.
-  L.line([[ENTRY - 0.47, 2.62], [ENTRY - 0.47, 2.5]], "detail");
-  L.fill([[ENTRY - 0.47, 2.5], [ENTRY - 0.53, 2.4], [ENTRY - 0.47, 2.27], [ENTRY - 0.41, 2.4], [ENTRY - 0.47, 2.5]], "gold");
+  // Paper lanterns strung across the porch, each a different colour from the
+  // photographs: some round, some diamond-shaped, hanging at different heights.
+  [[-0.6, 2.33, 0.06, "gold", 0], [-0.4, 2.2, 0.075, "rose", 1], [-0.2, 2.4, 0.05, "amber", 0],
+   [0.02, 2.27, 0.065, "red", 1], [0.24, 2.42, 0.05, "violet", 0], [0.4, 2.24, 0.07, "gold", 1],
+   [0.55, 2.4, 0.05, "rose", 0]].forEach(([du, y, r, ink, round]) => {
+    const u = ENTRY + du;
+    L.line([[u, 2.62], [u, y + r * (round ? 1 : 1.9)]], "detail");
+    const shape = round ? circle(u, y, r, 14)
+      : [[u, y + r * 1.9], [u - r, y], [u, y - r * 1.9], [u + r, y], [u, y + r * 1.9]];
+    L.fill(shape, ink);
+    L.line(shape, "detail");
+  });
   L.fill(box(ENTRY - 1.12, 2.62, ENTRY + 1.12, 2.88), "white");
   L.fill(box(ENTRY - 1.12, 2.62, ENTRY + 1.12, 2.68), "navy");
   L.line(box(ENTRY - 1.12, 2.62, ENTRY + 1.12, 2.88));
