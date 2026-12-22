@@ -308,31 +308,26 @@
   function lit(f) {
     const b = f.box, R = house.TOWER;
     const stone = f.color === "white" && b.y2 <= house.PORCH + 0.4 && f.face !== "tower";
+    // Flat inks, like a screenprint: one tone for each side in the light,
+    // a darker one for the side in shadow, and a hard edge between them.
+    const deepTeal = mix(TEAL, NAVY, 0.42), greyed = mix(WHITE, NAVY, 0.24);
     if (f.color === "teal") {
-      if (f.face === "tower") return across(-R, R, [[0, mix(TEAL, NAVY, 0.18)], [0.22, mix(TEAL, WHITE, 0.62)], [0.5, mix(TEAL, NAVY, 0.08)], [0.82, mix(TEAL, NAVY, 0.62)], [1, mix(TEAL, NAVY, 0.5)]]);
-      if (f.face === "left") return across(b.x1, b.x2, [[0, mix(TEAL, WHITE, 0.5)], [1, mix(TEAL, WHITE, 0.16)]]);
-      return across(b.x1, b.x2, [[0, mix(TEAL, NAVY, 0.58)], [1, mix(TEAL, NAVY, 0.4)]]);
+      if (f.face === "tower") return across(-R, R, [[0, TEAL], [0.6, TEAL], [0.6, deepTeal], [1, deepTeal]]);
+      return css(f.face === "left" ? TEAL : deepTeal);
     }
-    if (stone) {
-      const dark = f.face === "right" ? 0.24 : 0;
-      return upward(b.y1, b.y2, [[0, mix(WHITE, NAVY, 0.3 + dark)], [1, mix(WHITE, NAVY, 0.08 + dark)]]);
-    }
+    if (stone) return css(f.face === "right" ? greyed : mix(WHITE, NAVY, 0.05));
     if (f.color === "white") {
-      if (f.face === "tower") return across(-R - 0.3, R + 0.3, [[0, mix(WHITE, NAVY, 0.12)], [0.25, WHITE], [0.8, mix(WHITE, NAVY, 0.5)], [1, mix(WHITE, NAVY, 0.4)]]);
-      if (f.face === "right") return css(mix(WHITE, NAVY, 0.36));
-      return upward(b.y1, b.y2, [[0, mix(WHITE, TEAL, 0.14)], [1, WHITE]]);
+      if (f.face === "tower") return across(-R, R, [[0, WHITE], [0.6, WHITE], [0.6, greyed], [1, greyed]]);
+      return css(f.face === "right" ? greyed : WHITE);
     }
     if (f.color === "block") {                 // stone blocks, each a slightly different grey
       return css(NAVY, 0.03 + f.order * 0.13);
     }
     if (f.color === "navy" || f.color === "door") {
-      return css(f.face === "right" ? mix(NAVY, [0, 0, 0], 0.18) : mix(NAVY, TEAL, 0.15));
+      return css(f.face === "right" ? mix(NAVY, [0, 0, 0], 0.2) : NAVY);
     }
-    if (f.color === "glass") {
-      // A window with the lights on: bright at the sill, sky-dark at the top.
-      return upward(b.y1, b.y2, [[0, WHITE], [0.35, mix(WHITE, TEAL, 0.28)], [0.75, mix(TEAL, NAVY, 0.35)], [1, mix(NAVY, TEAL, 0.2)]]);
-    }
-    return upward(b.y1, b.y2, [[0, NAVY, 0], [1, NAVY, 0.4]]);     // shade under an overhang
+    if (f.color === "glass") return css(mix(WHITE, TEAL, f.face === "right" ? 0.22 : 0.07));   // cream panes
+    return css(NAVY, 0.3);                     // a flat shadow under an overhang
   }
 
   // Glass with nobody at it: it mirrors the sky, pale at the top and deep
@@ -352,6 +347,7 @@
     ctx.fill();
   };
 
+  let grain = null;                          // the flecks of the print texture
   let silhouette = null;                     // the whole house as one shape
   function houseShape() {
     if (silhouette) return silhouette;
@@ -388,97 +384,64 @@
         }
         if (r <= 0) continue;
         if (f.color === "glass") {
-          // Windows start dark, then catch the light one by one. The ones with
-          // someone at them are lit from inside; the rest mirror the sky.
+          // Windows start dark, then turn to cream one by one, each with the
+          // solid shadow its frame throws across the top and one side.
           const on = ease(span(r, 0.35 + f.order * 0.4, 0.65 + f.order * 0.4));
-          const live = waving().includes(f);
           ctx.globalAlpha = Math.min(1, r * 2);
           ctx.fillStyle = css(mix(NAVY, TEAL, 0.1));
           ctx.fill();
           if (on > 0) {
             ctx.globalAlpha = on;
-            if (live) {
-              ctx.shadowColor = css(mix(WHITE, TEAL, 0.2), 0.9);
-              ctx.shadowBlur = glow;
-            }
-            ctx.fillStyle = live ? lit(f) : mirror(f);
+            ctx.fillStyle = lit(f);
             ctx.fill();
-            ctx.shadowBlur = 0;
-            ctx.shadowColor = "transparent";
-            ctx.save();
-            ctx.clip();
-            const b = f.box, w = b.x2 - b.x1;
-            if (!live) {                      // a streak of reflected light across the pane
-              patch([[b.x1 + w * 0.1, b.y1], [b.x1 + w * 0.42, b.y1], [b.x1 + w * 0.95, b.y2], [b.x1 + w * 0.63, b.y2]], css(WHITE, 0.14));
-            }
-            if (f.corners) {                  // the frame's shadow falling on the glass
+            if (f.corners) {
+              ctx.save();
+              ctx.clip();
               const [p0, p1, p2, p3] = f.corners;
-              patch([p1, p2, between(p2, p3, 0.13), between(p1, p0, 0.13)], css(NAVY, 0.45));
-              patch([p0, p1, between(p1, p2, 0.1), between(p0, p3, 0.1)], css(NAVY, 0.28));
+              patch([p1, p2, between(p2, p3, 0.16), between(p1, p0, 0.16)], css(NAVY, 0.9));
+              patch([p0, p1, between(p1, p2, 0.12), between(p0, p3, 0.12)], css(NAVY, 0.9));
+              ctx.restore();
             }
-            ctx.restore();
           }
         } else {
           ctx.globalAlpha = f.color === "shade" ? r : Math.min(1, r * 1.6);
           ctx.fillStyle = lit(f);
           ctx.fill();
-          if (f.color === "teal" && f.corners && f.box.y2 - f.box.y1 > 3) {
-            // Weatherboards: fine level lines up the wall, following its slant.
-            const [p0, p1, p2, p3] = f.corners;
-            ctx.strokeStyle = css(NAVY, f.face === "right" ? 0.2 : 0.13);
-            ctx.lineWidth = 0.008;
-            ctx.beginPath();
-            for (let k = 1; k < 56; k++) {
-              const a = between(p0, p1, k / 56), z = between(p3, p2, k / 56);
-              ctx.moveTo(a[0], a[1]); ctx.lineTo(z[0], z[1]);
-            }
-            ctx.stroke();
-          }
         }
         ctx.globalAlpha = 1;
       }
-      // The pen lines soften as the light comes up, but never quite vanish.
-      ctx.strokeStyle = INK;
+      // The pen lines stay, and thicken into the dark key lines of a print.
+      ctx.strokeStyle = css(mix([0, 0, 0], mix(NAVY, [0, 0, 0], 0.3), r));
       for (const s of house.strokes) {
         if (s.layer !== layer) continue;
         const detail = s.phase === "detail";
-        ctx.globalAlpha = lerp(1, detail ? 0.06 : 0.16, r);
-        ctx.lineWidth = (penWidth() * (detail ? 0.6 : 1)) / G;
+        ctx.globalAlpha = lerp(1, detail ? 0.75 : 1, r);
+        ctx.lineWidth = (penWidth() * (detail ? 0.6 : 1) * (1 + (detail ? 0.15 : 0.7) * r)) / G;
         drawStroke(s, span(detail ? detailP : outlineP, s.start, s.start + 0.3));
       }
       ctx.globalAlpha = 1;
       if (layer === 0) {
         drawPeople();
         drawPorch();
-        if (r > 0) {
-          // The tower throws a soft shadow along the front beside it.
-          ctx.save();
-          ctx.clip(houseShape());
-          const cast = ctx.createLinearGradient(house.TOWER * 0.6, 0, house.TOWER + 1.3, 0);
-          cast.addColorStop(0, css(mix(NAVY, [0, 0, 0], 0.3), 0.5 * r));
-          cast.addColorStop(1, css(NAVY, 0));
-          ctx.fillStyle = cast;
-          ctx.fillRect(0, house.PORCH, house.TOWER + 1.3, house.HEIGHT);
-          ctx.restore();
-        }
       }
     }
 
-    // Light falling across the whole building, and a mist at its feet. Both
-    // are kept inside the outline of the house, so only the house is lit.
+    // Paper showing through the ink in tiny flecks, as in a hand-pulled print.
     if (r > 0) {
+      if (!grain) {
+        let n = 7;
+        const rnd = () => { n = (n * 9301 + 49297) % 233280; return n / 233280; };
+        grain = [];
+        for (let i = 0; i < 5200; i++) {
+          grain.push([lerp(house.LEFT, house.RIGHT, rnd()), rnd() * house.HEIGHT, 0.004 + rnd() * 0.009, rnd()]);
+        }
+      }
       ctx.save();
       ctx.clip(houseShape());
-      ctx.globalCompositeOperation = "screen";
-      const sun = ctx.createLinearGradient(house.LEFT, house.HEIGHT, house.RIGHT * 0.4, 0.5);
-      sun.addColorStop(0, css(WHITE, 0.6 * r));
-      sun.addColorStop(0.5, css(WHITE, 0.14 * r));
-      sun.addColorStop(1, css(WHITE, 0));
-      ctx.fillStyle = sun;
-      ctx.fillRect(-7, 0, 14, 8);
-      ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = upward(0, 2.2, [[0, WHITE, 0.3 * r], [1, WHITE, 0]]);
-      ctx.fillRect(-7, 0, 14, 2.2);
+      for (const [x, y, d, tone] of grain) {
+        ctx.fillStyle = tone > 0.25 ? css(WHITE, 0.38 * r) : css(NAVY, 0.28 * r);
+        ctx.fillRect(x, y, d, d * (0.6 + tone));
+      }
       ctx.restore();
     }
 
@@ -584,12 +547,12 @@
       }
 
       // The curtain she peeks round, drawn over her: pale cloth with soft folds.
-      const cloth = mix(mix(WHITE, TEAL, 0.14), NAVY, f.face === "right" ? 0.3 : 0.04);
+      const cloth = mix(mix(WHITE, TEAL, 0.42), NAVY, f.face === "right" ? 0.25 : 0);
       ctx.globalAlpha = drawn;
       ctx.fillStyle = css(cloth);
       quad([[across(-0.05), 0], [across(edge + 0.03), 0], [across(edge - 0.02), tall * 0.5], [across(edge), tall], [across(-0.05), tall]]);
       ctx.fill();
-      ctx.strokeStyle = css(NAVY, 0.22);
+      ctx.strokeStyle = css(NAVY, 0.6);
       ctx.lineWidth = 0.012 * w;
       for (const fold of [0.3, 0.62, 0.9]) {
         const q0 = at(across(edge * fold), 0), q1 = at(across(edge * fold - 0.015), tall);
