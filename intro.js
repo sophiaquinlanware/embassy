@@ -273,6 +273,44 @@
   }
   const penWidth = () => 1.5 / Math.pow(cam.s, 0.8);   // lines stay fine when zoomed
 
+  // ---- loosening the house ---------------------------------------------------
+  // The house is designed with a ruler. Here every edge is cut into short
+  // pieces and nudged by a slow, wandering sway, so it reads as drawn by hand
+  // in long loose lines. Lines and colours are swayed together, so they still
+  // meet, and nothing moves at ground level, so the house stays on the floor.
+  function sway(p) {
+    const [x, y] = p;
+    const a = 0.036 * clamp(y / 0.5);
+    return [
+      x + a * (Math.sin(y * 2.3 + x * 1.1 + 0.7) + 0.5 * Math.sin(y * 5.1 - x * 2.3)),
+      y + a * (Math.sin(x * 2.6 - y * 0.9 + 2.1) + 0.5 * Math.sin(x * 5.7 + y * 1.9))
+    ];
+  }
+  function loose(pts) {
+    const out = [];
+    pts.forEach((q, i) => {
+      if (i) {
+        const o = pts[i - 1], n = Math.ceil(Math.hypot(q[0] - o[0], q[1] - o[1]) / 0.12);
+        for (let k = 1; k < n; k++) out.push(sway([lerp(o[0], q[0], k / n), lerp(o[1], q[1], k / n)]));
+      }
+      out.push(sway(q));
+    });
+    return out;
+  }
+  for (const st of house.strokes) {
+    st.pts = loose(st.pts);
+    st.cum = [0];
+    for (let i = 1; i < st.pts.length; i++) {
+      st.cum.push(st.cum[i - 1] + Math.hypot(st.pts[i][0] - st.pts[i - 1][0], st.pts[i][1] - st.pts[i - 1][1]));
+    }
+    st.len = st.cum[st.cum.length - 1];
+  }
+  for (const f of house.fills) {
+    if (f.pts.length === 5) f.corners = f.pts.slice(0, 4).map(sway);   // remembered for the people at the windows
+    f.pts = loose(f.pts);
+  }
+  house.door.quad = loose([...house.door.quad, house.door.quad[0]]);
+
   function drawStroke(s, p) {
     if (p <= 0) return;
     const target = s.len * p;
@@ -403,12 +441,12 @@
         }
         ctx.globalAlpha = 1;
       }
-      // The pen lines soften as the light comes up, but never quite vanish.
+      // The drawing itself, on top of the colour.
       ctx.strokeStyle = INK;
       for (const s of house.strokes) {
         if (s.layer !== layer) continue;
         const detail = s.phase === "detail";
-        ctx.globalAlpha = lerp(1, detail ? 0.16 : 0.34, r);
+        ctx.globalAlpha = lerp(1, detail ? 0.55 : 1, r);        // the pen lines stay; the colour sits under them
         ctx.lineWidth = (penWidth() * (detail ? 0.6 : 1)) / G;
         drawStroke(s, span(detail ? detailP : outlineP, s.start, s.start + 0.3));
       }
@@ -461,14 +499,13 @@
     if (peopleP <= 0) return;
     if (!waveWindows) {
       waveWindows = house.fills
-        .filter(f => f.color === "glass" && f.face !== "tower" && f.pts.length === 5 && f.box.y1 > house.PORCH + 0.2)
+        .filter(f => f.color === "glass" && f.face !== "tower" && f.corners && f.box.y1 > house.PORCH + 0.2)
         .filter((f, i) => i % 2 === 0);
     }
-    const dark = css(mix(NAVY, [0, 0, 0], 0.3));
     waveWindows.forEach((f, i) => {
       const up = easeOut(span(peopleP, i * 0.08, i * 0.08 + 0.5));     // they pop up one after another
       if (up <= 0) return;
-      const [p0, p1, , p3] = f.pts;                    // sill left, top left, sill right
+      const [p0, p1, , p3] = f.corners;                // sill left, top left, sill right
       const ux = p3[0] - p0[0], uy = p3[1] - p0[1], vx = p1[0] - p0[0], vy = p1[1] - p0[1];
       const w = Math.hypot(ux, uy), h = Math.hypot(vx, vy);
       const at = (u, v) => [p0[0] + ux * u + vx * (v * w / h), p0[1] + uy * u + vy * (v * w / h)];   // v in window-widths above the sill
@@ -479,32 +516,39 @@
       const a = at(-1, 0), b = at(2, 0), c = at(2, 3), d = at(-1, 3);
       ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]);
       ctx.clip();
-      ctx.fillStyle = ctx.strokeStyle = dark;
-      // Shoulders and head.
+      // Drawn like the rest: a plain white figure with a single pen line round it.
+      ctx.fillStyle = "#fff";
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = penWidth() / G;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      const base = rise * 0.7;
+      // Arms first, so the body sits in front of them.
+      for (const side of i % 3 === 0 ? [1, -1] : [i % 2 ? 1 : -1]) {
+        const swing = Math.sin(T * 7 + i * 1.7) * 0.32 * up;
+        const sh = at(0.5 + side * 0.24, base + 0.2);
+        const el = at(0.5 + side * 0.46, base + 0.34);
+        const ha = at(0.5 + side * (0.46 + 0.24 * Math.sin(swing)), base + 0.34 + 0.32 * Math.cos(swing));
+        ctx.beginPath();
+        ctx.moveTo(sh[0], sh[1]);
+        ctx.quadraticCurveTo(el[0], el[1], ha[0], ha[1]);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(ha[0], ha[1], 0.045 * w, 0, Math.PI * 2);   // a small open hand
+        ctx.fill(); ctx.stroke();
+      }
+      // Shoulders, then head.
       ctx.beginPath();
       for (let k = 0; k <= 16; k++) {
         const t = (k / 16) * Math.PI;
-        const q = at(0.5 + 0.3 * Math.cos(t), rise * 0.7 + 0.34 * Math.sin(t));
+        const q = at(0.5 + 0.3 * Math.cos(t), base + 0.34 * Math.sin(t));
         k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]);
       }
-      ctx.fill();
-      const head = at(0.5, rise * 0.7 + 0.47);
+      ctx.fill(); ctx.stroke();
+      const head = at(0.5, base + 0.47);
       ctx.beginPath();
       ctx.arc(head[0], head[1], 0.15 * w, 0, Math.PI * 2);
-      ctx.fill();
-      // One arm up and waving; every third person waves both.
-      ctx.lineWidth = 0.085 * w;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      for (const side of i % 3 === 0 ? [1, -1] : [i % 2 ? 1 : -1]) {
-        const swing = Math.sin(T * 7 + i * 1.7) * 0.32 * up;
-        const sh = at(0.5 + side * 0.26, rise * 0.7 + 0.2);
-        const el = at(0.5 + side * 0.44, rise * 0.7 + 0.36);
-        const ha = at(0.5 + side * (0.44 + 0.22 * Math.sin(swing)), rise * 0.7 + 0.36 + 0.3 * Math.cos(swing));
-        ctx.beginPath();
-        ctx.moveTo(sh[0], sh[1]); ctx.lineTo(el[0], el[1]); ctx.lineTo(ha[0], ha[1]);
-        ctx.stroke();
-      }
+      ctx.fill(); ctx.stroke();
       ctx.restore();
     });
   }
@@ -518,57 +562,76 @@
     round(house.RIGHT * 0.56, 2.3, grow(1));
     palm(house.RIGHT + 0.5, 3.3, 0.16, grow(2));
   }
+  const pen = () => {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = penWidth() / G;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  };
   function trunk(x, top, lean, wide) {
-    ctx.fillStyle = css(mix(NAVY, WHITE, 0.3));
+    ctx.fillStyle = "#fff";
     ctx.beginPath();
     ctx.moveTo(x - wide, 0);
-    ctx.quadraticCurveTo(x - wide * 0.6 + lean * 0.2, top * 0.5, x + lean - wide * 0.55, top);
+    ctx.bezierCurveTo(x - wide * 2.2, top * 0.35, x + lean + wide * 0.6, top * 0.6, x + lean - wide * 0.55, top);
     ctx.lineTo(x + lean + wide * 0.55, top);
-    ctx.quadraticCurveTo(x + wide * 0.6 + lean * 0.2, top * 0.5, x + wide, 0);
-    ctx.closePath();
+    ctx.bezierCurveTo(x + lean + wide * 1.8, top * 0.6, x - wide * 0.8, top * 0.35, x + wide, 0);
     ctx.fill();
+    pen();
   }
   function palm(x, height, lean, g) {
     if (g <= 0) return;
     const top = height * easeOut(span(g, 0, 0.65));
     const open = easeOut(span(g, 0.4, 1));
-    trunk(x, top, lean * top / height, 0.07);
+    trunk(x, top, lean * top / height, 0.06);
     if (open <= 0) return;
-    const cx = x + lean * top / height, n = 13;
+    const cx = x + lean * top / height, n = 11;
     for (let k = 0; k < n; k++) {
       const j = k % 2 ? (n - 1 - (k - 1) / 2) : k / 2;        // outer fronds first, upright ones last
-      const a = lerp(-0.45, Math.PI + 0.45, j / (n - 1));
-      const len = height * 0.36 * open * (0.8 + 0.2 * Math.sin(j * 5.3));
+      const a = lerp(-0.5, Math.PI + 0.5, j / (n - 1));
+      const len = height * 0.38 * open * (0.8 + 0.2 * Math.sin(j * 5.3));
       const dx = Math.cos(a), dy = Math.sin(a);
-      const ex = cx + dx * len, ey = top + dy * len - len * 0.5 * (1 - Math.abs(dy)) * open;
-      const mx = cx + dx * len * 0.55, my = top + dy * len * 0.55 + len * 0.22;
-      const nx = -dy * len * 0.13, ny = dx * len * 0.13;
-      ctx.fillStyle = css(mix(TEAL, NAVY, [0.45, 0.7, 0.9][j % 3]));
+      const ex = cx + dx * len, ey = top + dy * len - len * 0.55 * (1 - Math.abs(dy)) * open;
+      const mx = cx + dx * len * 0.55, my = top + dy * len * 0.55 + len * 0.24;
+      const nx = -dy * len * 0.16, ny = dx * len * 0.16;
+      // Each frond is one long loop of line, with a wash of colour inside it.
+      ctx.fillStyle = css(mix(WHITE, mix(TEAL, NAVY, [0.1, 0.4, 0.7][j % 3]), 0.75));
       ctx.beginPath();
       ctx.moveTo(cx, top);
       ctx.quadraticCurveTo(mx + nx, my + ny, ex, ey);
       ctx.quadraticCurveTo(mx - nx, my - ny, cx, top);
       ctx.fill();
+      pen();
     }
   }
   function round(x, height, g) {
     if (g <= 0) return;
-    const top = height * 0.62 * easeOut(span(g, 0, 0.6));
+    const top = height * 0.58 * easeOut(span(g, 0, 0.6));
     const open = easeOut(span(g, 0.35, 1));
-    trunk(x, top, 0, 0.05);
+    trunk(x, top, 0.04, 0.045);
     if (open <= 0) return;
-    const r = height * 0.3 * open;
-    const puffs = [
-      [0.55, -0.1, 0.8, mix(TEAL, NAVY, 0.6)], [-0.5, -0.15, 0.78, mix(TEAL, NAVY, 0.45)],
-      [0.2, 0.35, 0.95, mix(TEAL, NAVY, 0.3)], [-0.3, 0.5, 0.8, TEAL],
-      [-0.5, 0.75, 0.55, mix(TEAL, WHITE, 0.3)]
-    ];
-    for (const [px, py, pr, colour] of puffs) {
-      ctx.fillStyle = css(colour);
-      ctx.beginPath();
-      ctx.arc(x + px * r, top + r * 0.6 + py * r, pr * r, 0, Math.PI * 2);
-      ctx.fill();
+    // The crown: one wobbly line all the way round, like a cloud drawn in one go.
+    const r = height * 0.34 * open, cy = top + r * 0.8;
+    ctx.fillStyle = css(mix(WHITE, TEAL, 0.6));
+    ctx.beginPath();
+    for (let k = 0; k <= 90; k++) {
+      const t = (k / 90) * Math.PI * 2;
+      const rr = r * (1 + 0.13 * Math.sin(t * 5 + 0.6) + 0.06 * Math.sin(t * 9 + 2));
+      const qx = x + Math.cos(t) * rr * 1.08, qy = cy + Math.sin(t) * rr * 0.92;
+      k ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy);
     }
+    ctx.closePath();
+    ctx.fill();
+    pen();
+    // And a loose curl inside it.
+    ctx.beginPath();
+    for (let k = 0; k <= 60; k++) {
+      const t = k / 60, turn = t * Math.PI * 3.2;
+      const qx = x - r * 0.1 + Math.cos(turn + 2.4) * r * 0.5 * (1 - t * 0.75);
+      const qy = cy + r * 0.05 + Math.sin(turn + 2.4) * r * 0.45 * (1 - t * 0.75);
+      k ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy);
+    }
+    pen();
   }
 
   // The tagline, and the floor it is pulled down into.
