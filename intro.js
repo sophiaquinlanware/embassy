@@ -115,9 +115,14 @@
 
   // The thread from the word to her: one plain straight line.
   function makeFlow() {
-    const x0 = L.margin, x1 = L.girlX - G * 0.02;
+    // It leaves the word level, sinks in a long easy curve to the floor, and
+    // runs along the floor to her feet, so she can rise out of the ground line.
+    const x0 = L.margin, x1 = L.girlX;
     flow = [];
-    for (let i = 0; i <= 200; i++) flow.push([lerp(x0, x1, i / 200), L.lineY]);
+    for (let i = 0; i <= 200; i++) {
+      const t = i / 200;
+      flow.push([lerp(x0, x1, t), L.lineY * (1 - ease(span(t, 0.3, 0.82)))]);
+    }
   }
 
   function reset() {
@@ -186,9 +191,9 @@
     }
 
     else if (stage === "walk") {
-      // She walks straight to the house, breaking into a skip for a while on the way.
+      // She walks straight to the house at an even pace.
       const soft = (from, to) => ease(span(st, from, to));
-      const skip = soft(4.0, 4.6) * (1 - soft(6.8, 7.4));
+      const skip = 0;                           // she simply walks
 
       const left = L.lookX - girl.x;
       const pace = 1 + 0.45 * skip;
@@ -709,7 +714,7 @@
 
   // The big word, and the single straight thread it is pulled into.
   const herLeft = () => L.girlX - G * 0.2, herRight = () => L.girlX + G * 0.2;
-  const herEdge = () => lerp(herLeft(), herRight(), ease(span(T, 4.6, 6.5)));   // how much of her is there yet: she forms slowly
+  const herEdge = () => ease(span(T, 4.5, 6.45));   // how much of her has risen out of the floor yet, feet first
   function drawThread() {
     if (T >= 6.5) return;
     const shown = span(T, 0.2, 1.1);
@@ -765,7 +770,7 @@
         if (arriving) {                            // only the part of her the line has reached
           ctx.save();
           ctx.beginPath();
-          ctx.rect(herLeft() - 2, -G * 1.2, herEdge() - herLeft() + 2, G * 1.3);
+          ctx.rect(herLeft() - 2, -G * 1.15 * herEdge(), herRight() - herLeft() + 4, G * 1.15 * herEdge() + G * 0.05);
           ctx.clip();
         }
         if (girl.face !== 1) {
