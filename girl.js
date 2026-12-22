@@ -157,11 +157,10 @@
     c.quadraticCurveTo(sway, 0.66, sway, 0.6);
     c.stroke();
 
-    // From behind her head is all hair, cut short above her neck.
-    ink(c, () => smooth(c, [
-      [0, 0.99], [-0.05, 0.955], [-0.058, 0.905], [-0.05, 0.872], [-0.022, 0.862],
-      [0, 0.866], [0.022, 0.862], [0.05, 0.872], [0.058, 0.905], [0.05, 0.955]
-    ]));
+    // From behind: a slim neck, clear of her shoulders, and a neat round head
+    // of short hair sitting above it.
+    ink(c, () => limb(c, 0, 0.845, 0.021, 0, 0.9, 0.017));
+    ink(c, () => c.ellipse(0, 0.942, 0.045, 0.052, 0, 0, Math.PI * 2));
   }
 
   window.drawGirl = function drawGirl(c, x, y, h, opts = {}) {
