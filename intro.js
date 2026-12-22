@@ -593,8 +593,8 @@
     if (chairs <= 0) return;
     const sz = 0.68;                                   // a little smaller than her: they are further back
     const k = 0.8 * sz;                                // the wall has receded a little by the door
-    [{ u: house.ENTRY - 0.36, y: 0.48, dir: 1, chair: false, waves: false, hair: true, at: 0.6 }].forEach((who, i) => {
-      // The third sits on the steps themselves, off to one side of her path.
+    [{ u: house.ENTRY + 0.46, y: house.PORCH, dir: -1, chair: true, waves: true, hair: true, at: 0.6 }].forEach((who, i) => {
+      // One person sits in a chair on the porch, beside the door.
       const P = (lx, ly) => house.leftAt(who.u + who.dir * lx * sz, who.y + ly * sz);
       const seg = (pts, wide, colour) => {
         ctx.strokeStyle = colour;
