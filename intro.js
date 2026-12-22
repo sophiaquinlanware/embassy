@@ -461,7 +461,7 @@
   }
 
   // The people of the house, leaning out of some of the upstairs windows to
-  // wave at her. Each is a small dark shape against the lit window.
+  // wave at her. Each is a small black silhouette against the lit window.
   let waveWindows = null;
   function drawPeople() {
     if (peopleP <= 0) return;
@@ -484,10 +484,9 @@
       const a = at(-1, 0), b = at(2, 0), c = at(2, 3), d = at(-1, 3);
       ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]);
       ctx.clip();
-      // Drawn like the rest: a plain white figure with a single pen line round it.
-      ctx.fillStyle = "#fff";
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = penWidth() / G;
+      // Solid black, like her.
+      ctx.fillStyle = ctx.strokeStyle = INK;
+      ctx.lineWidth = 0.08 * w;                       // the thickness of an arm
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       const base = rise * 0.7;
@@ -502,8 +501,8 @@
         ctx.quadraticCurveTo(el[0], el[1], ha[0], ha[1]);
         ctx.stroke();
         ctx.beginPath();
-        ctx.arc(ha[0], ha[1], 0.045 * w, 0, Math.PI * 2);   // a small open hand
-        ctx.fill(); ctx.stroke();
+        ctx.arc(ha[0], ha[1], 0.055 * w, 0, Math.PI * 2);   // a hand
+        ctx.fill();
       }
       // Shoulders, then head.
       ctx.beginPath();
@@ -512,94 +511,87 @@
         const q = at(0.5 + 0.3 * Math.cos(t), base + 0.34 * Math.sin(t));
         k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]);
       }
-      ctx.fill(); ctx.stroke();
+      ctx.fill();
       const head = at(0.5, base + 0.47);
       ctx.beginPath();
       ctx.arc(head[0], head[1], 0.15 * w, 0, Math.PI * 2);
-      ctx.fill(); ctx.stroke();
+      ctx.fill();
       ctx.restore();
     });
   }
 
-  // Trees that grow up around the house once it is built: two palms and a
-  // round street tree, in the same blues as the house.
+  // Trees that grow up around the house once it is built, drawn the way an
+  // architect sketches them: a dark trunk that forks, and a crown made of
+  // leafy clumps, light where the sun catches it and dark underneath.
   function drawTrees() {
     if (treeP <= 0) return;
     const grow = i => span(treeP, i * 0.18, i * 0.18 + 0.62);
-    palm(house.LEFT - 0.45, 2.5, -0.12, grow(0));
-    round(house.RIGHT * 0.56, 2.3, grow(1));
-    palm(house.RIGHT + 0.5, 3.3, 0.16, grow(2));
+    tree(house.LEFT - 0.55, 2.7, grow(0), 1);
+    tree(house.RIGHT * 0.58, 2.2, grow(1), 2);
+    tree(house.RIGHT + 0.55, 3.3, grow(2), 3);
   }
-  const pen = () => {
+  // Each clump: where it sits in the crown (across, up), how big, and its tone
+  // (0 = deep shade, 1 = mid, 2 = sunlit). Shaded ones are painted first.
+  const CLUMPS = [
+    [0.5, -0.42, 0.5, 0], [-0.52, -0.45, 0.48, 0], [0.02, -0.55, 0.46, 0], [0.74, 0.0, 0.42, 0],
+    [-0.74, 0.02, 0.44, 1], [0.12, -0.05, 0.6, 1], [0.5, 0.42, 0.48, 1],
+    [-0.36, 0.44, 0.5, 2], [0.06, 0.78, 0.42, 2], [-0.66, 0.3, 0.34, 2]
+  ];
+  function tree(x, height, g, seed) {
+    if (g <= 0) return;
+    const up = easeOut(span(g, 0, 0.55));
+    const fork = height * 0.4 * up;                 // where the trunk splits
+    const cy = height * 0.68, R = height * 0.32;    // the middle and size of the crown
+    const bark = css(mix(NAVY, [0, 0, 0], 0.35));
+    const tones = [mix(TEAL, NAVY, 0.62), mix(TEAL, NAVY, 0.12), mix(WHITE, TEAL, 0.38)];
+
+    // Trunk: wide at the foot, leaning a touch.
+    const lean = 0.05 * Math.sin(seed * 2.1);
+    ctx.fillStyle = bark;
+    ctx.beginPath();
+    ctx.moveTo(x - 0.085, 0);
+    ctx.quadraticCurveTo(x - 0.03, fork * 0.4, x + lean - 0.035, fork);
+    ctx.lineTo(x + lean + 0.035, fork);
+    ctx.quadraticCurveTo(x + 0.035, fork * 0.4, x + 0.085, 0);
+    ctx.fill();
+
+    // Branches reaching up into the crown.
+    const reach = easeOut(span(g, 0.3, 0.75));
+    if (reach > 0) {
+      ctx.strokeStyle = bark;
+      ctx.lineCap = "round";
+      for (const [bx, by, wide] of [[-0.55, -0.1, 0.03], [-0.18, 0.3, 0.036], [0.22, 0.2, 0.034], [0.6, -0.05, 0.028]]) {
+        ctx.lineWidth = wide;
+        ctx.beginPath();
+        ctx.moveTo(x + lean, fork - 0.02);
+        ctx.quadraticCurveTo(x + lean + bx * R * 0.3, lerp(fork, cy + by * R, 0.55),
+          x + lean + bx * R * reach, lerp(fork, cy + by * R, reach));
+        ctx.stroke();
+      }
+    }
+
+    // The crown, clump by clump.
     ctx.strokeStyle = INK;
-    ctx.lineWidth = penWidth() / G;
-    ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.stroke();
-  };
-  function trunk(x, top, lean, wide) {
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    ctx.moveTo(x - wide, 0);
-    ctx.bezierCurveTo(x - wide * 2.2, top * 0.35, x + lean + wide * 0.6, top * 0.6, x + lean - wide * 0.55, top);
-    ctx.lineTo(x + lean + wide * 0.55, top);
-    ctx.bezierCurveTo(x + lean + wide * 1.8, top * 0.6, x - wide * 0.8, top * 0.35, x + wide, 0);
-    ctx.fill();
-    pen();
-  }
-  function palm(x, height, lean, g) {
-    if (g <= 0) return;
-    const top = height * easeOut(span(g, 0, 0.65));
-    const open = easeOut(span(g, 0.4, 1));
-    trunk(x, top, lean * top / height, 0.06);
-    if (open <= 0) return;
-    const cx = x + lean * top / height, n = 11;
-    for (let k = 0; k < n; k++) {
-      const j = k % 2 ? (n - 1 - (k - 1) / 2) : k / 2;        // outer fronds first, upright ones last
-      const a = lerp(-0.5, Math.PI + 0.5, j / (n - 1));
-      const len = height * 0.38 * open * (0.8 + 0.2 * Math.sin(j * 5.3));
-      const dx = Math.cos(a), dy = Math.sin(a);
-      const ex = cx + dx * len, ey = top + dy * len - len * 0.55 * (1 - Math.abs(dy)) * open;
-      const mx = cx + dx * len * 0.55, my = top + dy * len * 0.55 + len * 0.24;
-      const nx = -dy * len * 0.16, ny = dx * len * 0.16;
-      // Each frond is one long loop of line, with a wash of colour inside it.
-      ctx.fillStyle = css(mix(WHITE, mix(TEAL, NAVY, [0.1, 0.4, 0.7][j % 3]), 0.75));
+    ctx.lineWidth = (penWidth() * 0.7) / G;
+    CLUMPS.forEach(([px, py, pr, tone], i) => {
+      const pop = easeOut(span(g, 0.42 + i * 0.045, 0.72 + i * 0.045));
+      if (pop <= 0) return;
+      const mx = x + lean + px * R, my = cy + py * R, r = pr * R * pop;
+      ctx.fillStyle = css(tones[tone]);
       ctx.beginPath();
-      ctx.moveTo(cx, top);
-      ctx.quadraticCurveTo(mx + nx, my + ny, ex, ey);
-      ctx.quadraticCurveTo(mx - nx, my - ny, cx, top);
+      for (let k = 0; k <= 64; k++) {              // a scalloped, leafy edge
+        const t = (k / 64) * Math.PI * 2;
+        const rr = r * (0.86 + 0.16 * Math.abs(Math.sin(t * 4.5 + i * 1.3 + seed)) + 0.05 * Math.sin(t * 2 + seed * 3));
+        const qx = mx + Math.cos(t) * rr * 1.06, qy = my + Math.sin(t) * rr * 0.94;
+        k ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy);
+      }
+      ctx.closePath();
       ctx.fill();
-      pen();
-    }
-  }
-  function round(x, height, g) {
-    if (g <= 0) return;
-    const top = height * 0.58 * easeOut(span(g, 0, 0.6));
-    const open = easeOut(span(g, 0.35, 1));
-    trunk(x, top, 0.04, 0.045);
-    if (open <= 0) return;
-    // The crown: one wobbly line all the way round, like a cloud drawn in one go.
-    const r = height * 0.34 * open, cy = top + r * 0.8;
-    ctx.fillStyle = css(mix(WHITE, TEAL, 0.6));
-    ctx.beginPath();
-    for (let k = 0; k <= 90; k++) {
-      const t = (k / 90) * Math.PI * 2;
-      const rr = r * (1 + 0.13 * Math.sin(t * 5 + 0.6) + 0.06 * Math.sin(t * 9 + 2));
-      const qx = x + Math.cos(t) * rr * 1.08, qy = cy + Math.sin(t) * rr * 0.92;
-      k ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy);
-    }
-    ctx.closePath();
-    ctx.fill();
-    pen();
-    // And a loose curl inside it.
-    ctx.beginPath();
-    for (let k = 0; k <= 60; k++) {
-      const t = k / 60, turn = t * Math.PI * 3.2;
-      const qx = x - r * 0.1 + Math.cos(turn + 2.4) * r * 0.5 * (1 - t * 0.75);
-      const qy = cy + r * 0.05 + Math.sin(turn + 2.4) * r * 0.45 * (1 - t * 0.75);
-      k ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy);
-    }
-    pen();
+      ctx.globalAlpha = 0.75;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    });
   }
 
   // The tagline, and the floor it is pulled down into.
