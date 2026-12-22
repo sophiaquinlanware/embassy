@@ -108,8 +108,34 @@ body.inside .quiet:hover, body.inside .quiet:focus-visible { color: var(--text);
   gap: 1px;
   max-width: var(--column);
   margin: 0 auto;
-  padding: 0 20px 96px;
+  padding: 0 20px 56px;
 }
+
+/* A few plain words under the pictures. */
+.about {
+  max-width: var(--column);
+  margin: 0 auto;
+  padding: 0 20px 120px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+  letter-spacing: 0.03em;
+}
+.about p { max-width: 34em; margin: 0 0 14px; }
+.about .lede { font-size: clamp(17px, 2.2vw, 22px); line-height: 1.4; margin-bottom: 18px; }
+.about .facts {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin: 0 0 18px;
+  padding: 0;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+.about .links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 26px; font-size: 12px; letter-spacing: 0.1em; }
+.about .links a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--text); padding-bottom: 2px; }
+.about .links a:hover { border-bottom-color: transparent; }
 .tile {
   display: block;
   width: 100%;

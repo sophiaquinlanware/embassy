@@ -42,11 +42,11 @@ window.EMBASSY_MEDIA = [
     "kind": "photo"
   },
   {
-    "src": "media/gallery/waving.jpg",
+    "src": "media/gallery/toilet-paper-sign.jpg",
     "kind": "photo"
   },
   {
-    "src": "media/gallery/windowsill.jpg",
+    "src": "media/gallery/waving.jpg",
     "kind": "photo"
   },
   {
@@ -54,7 +54,11 @@ window.EMBASSY_MEDIA = [
     "kind": "photo"
   },
   {
-    "src": "media/gallery/toilet-paper-sign.jpg",
+    "src": "media/gallery/windowsill.jpg",
+    "kind": "photo"
+  },
+  {
+    "src": "media/gallery/kitchen.jpg",
     "kind": "photo"
   }
 ];
