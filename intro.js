@@ -196,22 +196,18 @@
     }
 
     else if (stage === "walk") {
-      // Her walk has a few beats to it: she sets off, breaks into a skip,
-      // stops to look back the way she came, and walks on.
+      // She walks straight to the house, breaking into a skip for a while on the way.
       const soft = (from, to) => ease(span(st, from, to));
       const skip = soft(4.0, 4.6) * (1 - soft(6.8, 7.4));
-      const pause = soft(7.6, 8.4) * (1 - soft(10.0, 10.8));
-      const lookBack = soft(8.5, 9.0) - soft(9.5, 10.0);
 
       const left = L.lookX - girl.x;
-      const pace = (1 + 0.45 * skip) * (1 - pause);
+      const pace = 1 + 0.45 * skip;
       const speed = L.walkSpeed * Math.min(ease(span(st, 0, 1.6)) * 0.97 + 0.03, clamp(left / (G * 0.7), 0.03, 1)) * pace;
       girl.amp = clamp(speed / L.walkSpeed);
       girl.x = Math.min(L.lookX, girl.x + speed * dt);
       girl.phase += speed * stride * (1 - 0.2 * skip);       // a skip is a longer, slower step
       girl.skip = skip;
       girl.y = -G * 0.085 * skip * Math.pow(Math.cos(girl.phase), 2);   // off the ground between steps
-      girl.face = 1 - 2 * lookBack;                  // 1 = facing the house, -1 = facing back
       const c = camFollow();
       cam.x = c.x; cam.y = c.y; cam.s = 1;
       const done = (girl.x - L.girlX) / (L.lookX - L.girlX);
