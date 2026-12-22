@@ -191,9 +191,8 @@ window.EmbassyHouse = (() => {
   }
   // Paper lanterns strung across the porch, each a different colour from the
   // photographs: some round, some diamond-shaped, hanging at different heights.
-  [[-0.6, 2.33, 0.06, "gold", 0], [-0.4, 2.2, 0.075, "rose", 1], [-0.2, 2.4, 0.05, "amber", 0],
-   [0.02, 2.27, 0.065, "red", 1], [0.24, 2.42, 0.05, "violet", 0], [0.4, 2.24, 0.07, "gold", 1],
-   [0.55, 2.4, 0.05, "rose", 0]].forEach(([du, y, r, ink, round]) => {
+  [[-0.57, 2.36, 0.055, "gold", 0], [-0.46, 2.18, 0.075, "rose", 1], [-0.12, 2.4, 0.05, "amber", 0],
+   [0.03, 2.25, 0.065, "red", 1], [0.34, 2.41, 0.05, "violet", 0], [0.52, 2.22, 0.07, "gold", 1]].forEach(([du, y, r, ink, round]) => {
     const u = ENTRY + du;
     L.line([[u, 2.62], [u, y + r * (round ? 1 : 1.9)]], "detail");
     const shape = round ? circle(u, y, r, 14)
