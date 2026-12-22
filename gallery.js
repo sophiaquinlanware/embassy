@@ -3,12 +3,7 @@
 // The list of what to show is in media.js.
 
 (() => {
-  // The pictures are shuffled into a new order on every visit.
-  const items = (window.EMBASSY_MEDIA || []).slice();
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [items[i], items[j]] = [items[j], items[i]];
-  }
+  const items = window.EMBASSY_MEDIA || [];
   const cfg = window.EMBASSY;
   const grid = document.getElementById("grid");
   const viewer = document.getElementById("viewer");
