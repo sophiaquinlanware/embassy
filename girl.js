@@ -61,12 +61,12 @@
 
     const legs = [1, -1].map(s => {
       // Walking swing, plus a small relaxed stance when she is standing still.
-      const a = s * (Math.sin(phase) * (0.33 + 0.08 * skip) * amp + 0.05 * (1 - amp));
+      const a = s * (Math.sin(phase) * (0.36 + 0.08 * skip) * amp + 0.05 * (1 - amp));
       // An easy, gliding step: the knee stays soft, folds only a little as the
       // leg swings through, and gives slightly as the foot takes her weight.
       const lift = Math.max(0, s * Math.cos(phase));
       const give = Math.max(0, s * Math.sin(phase)) * 0.1;
-      const bend = amp * (0.07 + give + (0.4 + 0.5 * skip) * lift * lift * (3 - 2 * lift));
+      const bend = amp * (0.09 + give + (0.58 + 0.5 * skip) * lift * lift * (3 - 2 * lift));
       const kx = hip[0] + Math.sin(a) * thigh, ky = hip[1] - Math.cos(a) * thigh;
       const ax = kx + Math.sin(a - bend) * shin, ay = ky - Math.cos(a - bend) * shin;
       // The foot rolls: toe up as the heel lands, toe down as she pushes off.
@@ -85,10 +85,10 @@
       () => limb(c, l.ax, l.ay, 0.012, l.fx, l.fy, 0.008)
     ];
     const arm = s => {
-      const a = -s * Math.sin(phase) * (0.24 + 0.35 * skip) * amp + 0.03;
+      const a = -s * Math.sin(phase) * (0.32 + 0.35 * skip) * amp + 0.03;
       const sx = -0.008, sy = 0.812;
       const ex = sx + Math.sin(a) * 0.16, ey = sy - Math.cos(a) * 0.16;
-      const fore = a + 0.1 + 0.12 * amp;
+      const fore = a + 0.1 + (0.22 + 0.5 * Math.max(0, a)) * amp;   // the elbow bends, more as the arm comes forward
       const hx = ex + Math.sin(fore) * 0.15, hy = ey - Math.cos(fore) * 0.15;
       return [
         () => limb(c, sx, sy, 0.019, ex, ey, 0.014),
@@ -115,12 +115,10 @@
     tipped(look * 0.36, () => group(c, [head]));
     group(c, arm(1));                           // near arm
 
-    // Hair: long and wavy, falling down her back and moving a little as she walks.
-    const b = (Math.sin(phase * 2) * 0.006 - 0.008) * amp - 0.012 * skip;
+    // Hair: short, cut close at the nape of her neck.
     tipped(look * 0.2, () => ink(c, () => smooth(c, [
-      [0.04, 0.972], [0.0, 0.993], [-0.05, 0.966], [-0.066, 0.91],
-      [-0.08 + b * 0.5, 0.862], [-0.066 + b, 0.816], [-0.084 + b * 1.5, 0.768], [-0.07 + b * 2, 0.712],
-      [-0.044 + b, 0.728], [-0.04, 0.8], [-0.024, 0.87], [-0.01, 0.93], [0.025, 0.955]
+      [0.04, 0.972], [0.0, 0.993], [-0.05, 0.966], [-0.064, 0.915],
+      [-0.056, 0.876], [-0.034, 0.868], [-0.022, 0.892], [-0.01, 0.935], [0.025, 0.955]
     ])));
   }
 
@@ -159,11 +157,10 @@
     c.quadraticCurveTo(sway, 0.66, sway, 0.6);
     c.stroke();
 
-    // From behind her head is all hair, falling to her shoulder blades.
+    // From behind her head is all hair, cut short above her neck.
     ink(c, () => smooth(c, [
-      [0, 0.99], [-0.05, 0.955], [-0.058, 0.89], [-0.07, 0.83], [-0.06, 0.775], [-0.068, 0.725],
-      [-0.036, 0.7], [-0.016, 0.715], [0.01, 0.698], [0.036, 0.712],
-      [0.068, 0.725], [0.06, 0.775], [0.07, 0.83], [0.058, 0.89], [0.05, 0.955]
+      [0, 0.99], [-0.05, 0.955], [-0.058, 0.905], [-0.05, 0.872], [-0.022, 0.862],
+      [0, 0.866], [0.022, 0.862], [0.05, 0.872], [0.058, 0.905], [0.05, 0.955]
     ]));
   }
 
