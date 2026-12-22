@@ -99,7 +99,7 @@ window.EmbassyHouse = (() => {
 
     // A plain navy frieze under a thin white moulding.
     F.fill(box(0, 5.6, len, 5.7), "navy");
-    F.fill(box(0, 5.7, len + 0.03, 5.745), "white");
+    F.fill(box(0, 5.7, len + 0.03, 5.745), "gold");          // a thin gilt line under the cornice
 
     // Cornice: a navy band with white brackets, under a white shelf.
     F.fill(box(0, 5.74, len, EAVES), "navy");
@@ -147,7 +147,7 @@ window.EmbassyHouse = (() => {
   // The small square window with a round medallion in it.
   L.fill(box(ENTRY - 0.34, 4.9, ENTRY + 0.34, 5.56), "white");
   L.fill(box(ENTRY - 0.24, 5.0, ENTRY + 0.24, 5.46), "navy");
-  L.fill(circle(ENTRY, 5.23, 0.17, 24), "glass");
+  L.fill(circle(ENTRY, 5.23, 0.17, 24), "rose");            // the round window, lit pink from inside
   L.line(box(ENTRY - 0.34, 4.9, ENTRY + 0.34, 5.56));
   L.line(box(ENTRY - 0.24, 5.0, ENTRY + 0.24, 5.46), "detail");
   L.line(circle(ENTRY, 5.23, 0.17, 24), "detail");
@@ -191,7 +191,7 @@ window.EmbassyHouse = (() => {
   }
   // The lantern hanging in the porch.
   L.line([[ENTRY - 0.47, 2.62], [ENTRY - 0.47, 2.5]], "detail");
-  L.fill([[ENTRY - 0.47, 2.5], [ENTRY - 0.53, 2.4], [ENTRY - 0.47, 2.27], [ENTRY - 0.41, 2.4], [ENTRY - 0.47, 2.5]], "white");
+  L.fill([[ENTRY - 0.47, 2.5], [ENTRY - 0.53, 2.4], [ENTRY - 0.47, 2.27], [ENTRY - 0.41, 2.4], [ENTRY - 0.47, 2.5]], "gold");
   L.fill(box(ENTRY - 1.12, 2.62, ENTRY + 1.12, 2.88), "white");
   L.fill(box(ENTRY - 1.12, 2.62, ENTRY + 1.12, 2.68), "navy");
   L.line(box(ENTRY - 1.12, 2.62, ENTRY + 1.12, 2.88));
@@ -279,7 +279,7 @@ window.EmbassyHouse = (() => {
   towerFloor(3.42, 4.3);
   ring(RAD + 0.03, 4.4, 4.5, "navy", "detail");            // navy stripe between the floors
   ring(RAD + 0.1, 4.5, 4.66, "white");
-  fill(circle(0, 4.76 - SAG, 0.055, 12), "navy");         // the little crest
+  fill(circle(0, 4.76 - SAG, 0.055, 12), "gold");         // the little crest
   towerFloor(4.85, 5.62);
 
   // The crown: navy band with white brackets, under a wide white shelf.

@@ -297,6 +297,7 @@
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   const css = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
   const TEAL = rgb(cfg.colors.teal), NAVY = rgb(cfg.colors.navy), WHITE = rgb(cfg.colors.white);
+  const GOLD = [214, 163, 66], AMBER = [240, 190, 110], ROSE = [212, 38, 130];   // from the photographs
 
   function across(x1, x2, stops) {           // a blend running left to right
     const g = ctx.createLinearGradient(x1, 0, x2, 0);
@@ -333,6 +334,10 @@
     if (f.color === "navy" || f.color === "door") {
       return css(f.face === "right" ? mix(NAVY, [0, 0, 0], 0.2) : NAVY);
     }
+    // Small touches of the colours in the photographs: gilt, lamplight, pink light.
+    if (f.color === "gold") return css(f.face === "right" ? mix(GOLD, NAVY, 0.25) : GOLD);
+    if (f.color === "rose") return css(ROSE);
+    if (f.color === "glass" && f === lamplit()) return css(AMBER);
     if (f.color === "glass") return css(mix(WHITE, TEAL, f.face === "right" ? 0.22 : 0.07));   // cream panes
     return css(NAVY, 0.3);                     // a flat shadow under an overhang
   }
@@ -455,6 +460,15 @@
   // The people of the house, leaning out of some of the upstairs windows to
   // wave at her. Each is a small black silhouette against the lit window.
   let waveWindows = null;
+  // One window with nobody in it glows amber, like a lamp left on.
+  let lampWindow;
+  function lamplit() {
+    if (lampWindow === undefined) {
+      const quiet = house.fills.filter(f => f.color === "glass" && f.face === "left" && f.corners && !waving().includes(f));
+      lampWindow = quiet[1] || null;
+    }
+    return lampWindow;
+  }
   function waving() {
     if (!waveWindows) {
       waveWindows = house.fills
