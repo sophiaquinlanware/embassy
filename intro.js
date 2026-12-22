@@ -358,17 +358,6 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // A soft halo of light in the air around the house.
-    if (r > 0) {
-      const halo = ctx.createRadialGradient(-0.4, 3.4, 0.5, -0.4, 3.4, 6.5);
-      halo.addColorStop(0, css(mix(WHITE, TEAL, 0.45), 0.5 * r));
-      halo.addColorStop(1, css(mix(WHITE, TEAL, 0.45), 0));
-      ctx.fillStyle = halo;
-      ctx.fillRect(-7, -1, 14, 11);
-      ctx.fillStyle = "#fff";               // but nothing below the pavement
-      ctx.fillRect(-7, -1, 14, 1);
-    }
-
     const glow = 0.2 * G * cam.s * dpr;      // how far window light spreads
     for (let layer = 0; layer < house.LAYERS; layer++) {
       for (const f of house.fills) {

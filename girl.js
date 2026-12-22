@@ -57,7 +57,7 @@
 
   // ---- seen from the side, walking to the right ------------------------------
   function side(c, phase, amp, skip, look) {
-    const hip = [-0.008, 0.5], thigh = 0.24, shin = 0.24;
+    const hip = [-0.008, 0.53], thigh = 0.255, shin = 0.255;   // long legs, like an artist's mannequin
 
     const legs = [1, -1].map(s => {
       // Walking swing, plus a small relaxed stance when she is standing still.
@@ -73,27 +73,27 @@
     c.translate(0, 0.022 - Math.min(legs[0].ay, legs[1].ay));
 
     const leg = l => [
-      () => limb(c, hip[0], hip[1], 0.05, l.kx, l.ky, 0.03),
-      () => limb(c, l.kx, l.ky, 0.03, l.ax, l.ay, 0.016),
-      () => limb(c, l.ax, l.ay, 0.014, l.ax + 0.062, l.ay - 0.008, 0.009)
+      () => limb(c, hip[0], hip[1], 0.046, l.kx, l.ky, 0.027),
+      () => limb(c, l.kx, l.ky, 0.027, l.ax, l.ay, 0.014),
+      () => limb(c, l.ax, l.ay, 0.013, l.ax + 0.06, l.ay - 0.008, 0.009)
     ];
     const arm = s => {
       const a = -s * Math.sin(phase) * (0.3 + 0.35 * skip) * amp + 0.03;
-      const sx = -0.008, sy = 0.795;
+      const sx = -0.008, sy = 0.812;
       const ex = sx + Math.sin(a) * 0.16, ey = sy - Math.cos(a) * 0.16;
       const fore = a + 0.1 + 0.16 * amp;
       const hx = ex + Math.sin(fore) * 0.15, hy = ey - Math.cos(fore) * 0.15;
       return [
-        () => limb(c, sx, sy, 0.021, ex, ey, 0.016),
-        () => limb(c, ex, ey, 0.016, hx, hy, 0.011)
+        () => limb(c, sx, sy, 0.019, ex, ey, 0.014),
+        () => limb(c, ex, ey, 0.014, hx, hy, 0.01)
       ];
     };
     const torso = () => smooth(c, [
-      [0.016, 0.875], [0.03, 0.82], [0.066, 0.752], [0.048, 0.695], [0.032, 0.632],
-      [0.046, 0.565], [0.046, 0.49], [0.0, 0.452], [-0.06, 0.474], [-0.08, 0.535],
-      [-0.046, 0.632], [-0.056, 0.72], [-0.048, 0.81], [-0.024, 0.875]
+      [0.014, 0.885], [0.026, 0.838], [0.062, 0.778], [0.04, 0.728], [0.024, 0.668],
+      [0.04, 0.602], [0.044, 0.532], [0.0, 0.486], [-0.058, 0.506], [-0.074, 0.562],
+      [-0.04, 0.658], [-0.05, 0.742], [-0.044, 0.822], [-0.022, 0.885]
     ]);
-    const head = () => c.ellipse(0.008, 0.925, 0.047, 0.061, 0, 0, Math.PI * 2);
+    const head = () => c.ellipse(0.008, 0.93, 0.043, 0.056, 0, 0, Math.PI * 2);
     // Tip something back around the base of her neck, for looking up.
     const tipped = (angle, paint) => {
       c.save();
@@ -122,23 +122,23 @@
     const leg = s => {
       const lift = Math.max(0, s * Math.sin(phase)) * 0.07 * amp;
       return [
-        () => limb(c, s * 0.046, 0.5, 0.05, s * 0.041, 0.27 + lift * 0.6, 0.03),
-        () => limb(c, s * 0.04, 0.27 + lift * 0.6, 0.03, s * 0.036, 0.03 + lift, 0.016)
+        () => limb(c, s * 0.044, 0.53, 0.046, s * 0.04, 0.28 + lift * 0.6, 0.027),
+        () => limb(c, s * 0.04, 0.28 + lift * 0.6, 0.027, s * 0.036, 0.03 + lift, 0.014)
       ];
     };
     const arm = s => {
       const swing = s * Math.sin(phase) * 0.018 * amp;
       return [
-        () => limb(c, s * 0.086, 0.795, 0.021, s * 0.104, 0.64, 0.016),
-        () => limb(c, s * 0.104, 0.64, 0.016, s * 0.1, 0.49 + swing, 0.011)
+        () => limb(c, s * 0.082, 0.812, 0.019, s * 0.098, 0.655, 0.014),
+        () => limb(c, s * 0.098, 0.655, 0.014, s * 0.094, 0.505 + swing, 0.01)
       ];
     };
     const sway = Math.sin(phase) * 0.006 * amp;
     const torso = () => smooth(c, [
-      [-0.02, 0.87], [-0.066, 0.825], [-0.09, 0.79], [-0.074, 0.71], [-0.055 + sway, 0.632],
-      [-0.08 + sway, 0.565], [-0.096 + sway, 0.51], [-0.05, 0.456], [0, 0.462], [0.05, 0.456],
-      [0.096 + sway, 0.51], [0.08 + sway, 0.565], [0.055 + sway, 0.632], [0.074, 0.71],
-      [0.09, 0.79], [0.066, 0.825], [0.02, 0.87]
+      [-0.02, 0.88], [-0.062, 0.838], [-0.086, 0.806], [-0.07, 0.735], [-0.048 + sway, 0.66],
+      [-0.07 + sway, 0.595], [-0.09 + sway, 0.54], [-0.05, 0.486], [0, 0.492], [0.05, 0.486],
+      [0.09 + sway, 0.54], [0.07 + sway, 0.595], [0.048 + sway, 0.66], [0.07, 0.735],
+      [0.086, 0.806], [0.062, 0.838], [0.02, 0.88]
     ]);
 
     group(c, [...arm(1), ...arm(-1)]);
