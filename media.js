@@ -48,17 +48,5 @@ window.EMBASSY_MEDIA = [
   {
     "src": "media/gallery/crystal-chandelier.jpg",
     "kind": "photo"
-  },
-  {
-    "src": "media/gallery/kitchen.jpg",
-    "kind": "photo"
-  },
-  {
-    "src": "media/gallery/chandelier.jpg",
-    "kind": "photo"
-  },
-  {
-    "src": "media/gallery/windowsill.jpg",
-    "kind": "photo"
   }
 ];
