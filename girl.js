@@ -13,7 +13,7 @@
 // they read as one silhouette.
 
 (() => {
-  const INK = "#111";
+  const INK = "#000";
   const PAPER = "#fff";
   const LINE = 0.0105;            // thickness of the contour, in body heights
 

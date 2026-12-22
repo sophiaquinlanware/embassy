@@ -19,7 +19,7 @@
 
   const canvas = document.getElementById("stage");
   const ctx = canvas.getContext("2d");
-  const INK = "#111";
+  const INK = "#000";
 
   // ---- small helpers -------------------------------------------------------
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -29,32 +29,11 @@
   const easeOut = t => 1 - Math.pow(1 - t, 3);
   const easeIn = t => t * t * t;
 
-  // ---- the letters of the big word, each as a single pen stroke --------------
-  // Drawn in a box 1 tall, with y going up from the line the letters sit on.
-  const bowl = (cx, cy, r, from, to, steps = 14) => {
-    const pts = [];
-    for (let i = 0; i <= steps; i++) {
-      const a = ((from + (to - from) * (i / steps)) * Math.PI) / 180;
-      pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
-    }
-    return pts;
-  };
-  const GLYPHS = {
-    E: { w: 0.6, pts: [[0.6, 1], [0, 1], [0, 0.52], [0.48, 0.52], [0, 0.52], [0, 0], [0.6, 0]] },
-    M: { w: 0.9, pts: [[0, 0], [0, 1], [0.45, 0.28], [0.9, 1], [0.9, 0]] },
-    B: { w: 0.64, pts: [[0, 0], [0, 1], [0.36, 1], ...bowl(0.36, 0.76, 0.24, 90, -90), [0, 0.52], [0.38, 0.52], ...bowl(0.38, 0.26, 0.26, 90, -90), [0, 0]] },
-    A: { w: 0.82, pts: [[0, 0], [0.41, 1], [0.82, 0], [0.68, 0.34], [0.14, 0.34]] },
-    S: { w: 0.6, pts: [...bowl(0.3, 0.745, 0.255, 25, 270, 18), ...bowl(0.3, 0.255, 0.255, 90, -155, 18)] },
-    Y: { w: 0.78, pts: [[0, 1], [0.39, 0.46], [0.78, 1], [0.39, 0.46], [0.39, 0]] },
-    " ": { w: 0.4, pts: [] }
-  };
-  const TRACK = 0.24;                       // space between letters
-
   // ---- everything that depends on the size of the window --------------------
   let W, H, dpr, G;            // G = the woman's height in pixels
   let L;                       // layout: where things sit in the world
-  let tag;                     // the tagline, as a small picture
-  let thread;                  // one long path: the letters, then her outline
+  let tag, word;               // the tagline and the big word, as small pictures
+  let thread;                  // one long path: a line through the word, then her outline
 
   // ---- the story's moving parts --------------------------------------------
   let stage, T, st;            // current stage, total time, time in this stage
@@ -62,12 +41,12 @@
   let outlineP, detailP, colourP, doorP;
   let raf = 0, last = 0;
 
-  function makeText(str, px) {
+  function makeText(str, px, weight = 400, spacing = 0.06) {
     const c = document.createElement("canvas");
     const g = c.getContext("2d");
-    const font = `400 ${px}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+    const font = `${weight} ${px}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
     g.font = font;
-    const widths = [...str].map(ch => g.measureText(ch).width + px * 0.06);
+    const widths = [...str].map(ch => g.measureText(ch).width + px * spacing);
     const w = widths.reduce((a, b) => a + b, 0);
     c.width = Math.ceil(w * dpr) + 2;
     c.height = Math.ceil(px * 1.4 * dpr) + 2;
@@ -174,12 +153,18 @@
       tag = makeText(cfg.tagline, tagPx);
     }
 
-    // The big word: how wide it is at a letter height of 1, then scaled to
+    // The big word, in the same plain type as everything else, sized to
     // leave room for the woman to appear beside it.
-    const letters = [...cfg.name.toUpperCase()].filter(ch => GLYPHS[ch]);
-    const unitW = letters.reduce((w, ch) => w + GLYPHS[ch].w + TRACK, -TRACK);
-    const cap = Math.min(G * 0.32, (W - margin * 2 - G * 0.75) / unitW);
-    const wordW = unitW * cap;
+    const name = cfg.name.toUpperCase();
+    const CAPS = 0.716;                         // height of a capital, as a share of the type size
+    let cap = G * 0.32;
+    word = makeText(name, cap / CAPS, 700, 0.1);
+    const room = W - margin * 2 - G * 0.75;
+    if (word.w > room) {
+      cap *= room / word.w;
+      word = makeText(name, cap / CAPS, 700, 0.1);
+    }
+    const wordW = word.w - (cap / CAPS) * 0.1;  // without the gap after the last letter
 
     // The world: x runs to the right, the floor is y = 0, up is negative.
     // At the start the camera is placed so world x equals screen x.
@@ -189,7 +174,7 @@
     const houseX = Math.max(W + G * (0.4 - house.LEFT), girlX + G * 8);
     const door = house.door;
     L = {
-      margin, girlX, cap, nameBase,
+      margin, girlX, cap, nameBase, wordW,
       tag: { x: margin, y: tagTop },
       floorStart: margin,
       houseX,
@@ -202,14 +187,11 @@
       inScale: Math.max(H / (G * door.h), W / (G * door.w)) * 1.7
     };
 
-    // The thread: every letter in turn, then a line across to her foot, then
-    // all the way around her outline.
+    // The thread: a line pulled out through the middle of the word, then
+    // across to her foot, then all the way around her outline.
     thread = makePath();
-    let x = margin;
-    for (const ch of letters) {
-      GLYPHS[ch].pts.forEach((p, i) => addPoint(thread, x + p[0] * cap, nameBase - p[1] * cap, i > 0));
-      x += (GLYPHS[ch].w + TRACK) * cap;
-    }
+    addPoint(thread, margin, nameBase - cap * 0.5, false);
+    addPoint(thread, margin + wordW, nameBase - cap * 0.5, true);
     thread.lettersEnd = thread.length;
 
     const gw = G * 0.8, gh = G * 1.1;
@@ -254,7 +236,11 @@
   const camWide = () => ({ x: L.houseX + G * ((house.LEFT + house.RIGHT) / 2 - 0.6), y: (-H * 0.36) / L.wideScale, s: L.wideScale });
   const camStairs = () => ({ x: L.footX, y: -G * (house.porch.y + 0.25), s: L.stairScale });
   const camDoor = () => ({ x: L.houseX + G * house.door.x, y: -G * (house.door.y + 0.1), s: L.doorScale });
-  const camIn = () => ({ x: L.houseX + G * house.door.x, y: -G * house.door.y, s: L.inScale });
+  // Straight into her back, until her black shape is all there is to see.
+  const camIn = () => {
+    const h = G * house.porch.size * 0.72;
+    return { x: girl.x, y: girl.y - h * 0.76, s: Math.hypot(W, H) / (h * 0.05) };
+  };
   function camBlend(a, b, t) {
     cam.x = lerp(a.x, b.x, t);
     cam.y = lerp(a.y, b.y, t);
@@ -268,7 +254,7 @@
     const stride = dt * (7.6 / (G * 1.15));          // phase per pixel walked
 
     if (stage === "title") {
-      girl.alpha = span(T, 4.0, 4.5);
+      girl.alpha = T >= 4.0 ? 1 : 0;              // drawn, then simply there: solid black
       if (T >= 4.6) go("walk");
     }
 
@@ -323,9 +309,8 @@
       girl.amp = 1 - span(u, 0.5, 0.7);
       girl.phase += dt * 7;
       girl.scale = house.porch.size * lerp(0.9, 0.72, easeOut(span(u, 0, 0.7)));
-      girl.alpha = 1 - span(u, 0.35, 0.75);         // lost in the light
       camBlend(camFrom, camIn(), easeIn(u));
-      if (u >= 1) enterHouse();
+      if (u >= 1) enterHouse();                     // by now her black shape fills the screen
     }
   }
 
@@ -555,20 +540,29 @@
 
   // The big word, and the thread it unravels into.
   function drawThread() {
-    const alpha = span(T, 0.2, 1.1) * (1 - span(T, 4.2, 4.6));
-    if (alpha <= 0) return;
-    const bold = L.cap * 0.15;
-    ctx.globalAlpha = alpha;
+    if (T >= 4.2) return;
+    const shown = span(T, 0.2, 1.1);
+    if (shown <= 0) return;
+    // The word is pulled away from its far end, letter by letter...
+    const pulled = ease(span(T, 1.9, 3.3));
+    if (pulled < 1) {
+      const keep = Math.ceil(word.canvas.width * (L.wordW / word.w) * (1 - pulled));
+      ctx.globalAlpha = shown;
+      ctx.drawImage(word.canvas, 0, 0, keep, word.canvas.height,
+        L.margin, L.nameBase - word.baseline, keep / dpr, word.canvas.height / dpr);
+      ctx.globalAlpha = 1;
+    }
+    if (T < 1.9) return;
+    // ...into a thread that runs off to draw her, and is then used up itself.
     ctx.strokeStyle = INK;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    // First the heavy letters slim down to a thread...
-    ctx.lineWidth = lerp(bold, penWidth() * 1.15, ease(span(T, 1.2, 1.9)));
-    // ...then the far end runs off to draw her while the near end is used up.
+    ctx.lineWidth = penWidth() * 1.15;
     const head = lerp(thread.lettersEnd, thread.length, ease(span(T, 1.9, 4.0)));
-    const tail = lerp(0, thread.bridgeEnd, ease(span(T, 2.1, 4.2)));
+    const tail = pulled < 1
+      ? thread.lettersEnd * (1 - pulled)
+      : lerp(0, thread.bridgeEnd, ease(span(T, 3.3, 4.2)));
     drawPart(thread, tail, head);
-    ctx.globalAlpha = 1;
   }
 
   function drawFrame() {

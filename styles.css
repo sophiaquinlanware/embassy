@@ -1,8 +1,8 @@
 :root {
   --paper: #ffffff;
-  --ink: #111111;
+  --ink: #000000;
   --night: #000000;
-  --text: #f0f0ec;
+  --text: #ffffff;
   --muted: #6b6b66;
   --column: 900px;
 }
@@ -60,14 +60,13 @@ html, body {
   color: var(--text);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 1.8s ease, visibility 0s linear 1.8s;
 }
 body.inside #inside {
   opacity: 1;
   visibility: visible;
-  transition: opacity 1.8s ease;
 }
 body.inside #skip { opacity: 0; pointer-events: none; }
+body.inside .quiet { color: var(--text); }
 body.inside .quiet:hover, body.inside .quiet:focus-visible { color: var(--text); }
 
 #film { position: relative; height: 100vh; height: 100dvh; }
@@ -83,8 +82,9 @@ body.inside .quiet:hover, body.inside .quiet:focus-visible { color: var(--text);
 /* The same words the page opened with, now white on black. */
 .mark {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
   max-width: var(--column);
   margin: 0 auto;
   padding: 28px 20px 22px;
@@ -97,7 +97,7 @@ body.inside .quiet:hover, body.inside .quiet:focus-visible { color: var(--text);
 .mark .tag {
   font-size: 12px;
   letter-spacing: 0.06em;
-  color: var(--muted);
+  color: var(--text);
 }
 
 /* The gallery: always three square tiles across, in one centred column. */
@@ -135,7 +135,7 @@ body.inside .quiet:hover, body.inside .quiet:focus-visible { color: var(--text);
   text-align: center;
   font-size: 12px;
   letter-spacing: 0.18em;
-  color: var(--muted);
+  color: var(--text);
 }
 
 /* One photo or film, full size. */
