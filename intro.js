@@ -273,43 +273,11 @@
   }
   const penWidth = () => 1.5 / Math.pow(cam.s, 0.8);   // lines stay fine when zoomed
 
-  // ---- loosening the house ---------------------------------------------------
-  // The house is designed with a ruler. Here every edge is cut into short
-  // pieces and nudged by a slow, wandering sway, so it reads as drawn by hand
-  // in long loose lines. Lines and colours are swayed together, so they still
-  // meet, and nothing moves at ground level, so the house stays on the floor.
-  function sway(p) {
-    const [x, y] = p;
-    const a = 0.036 * clamp(y / 0.5);
-    return [
-      x + a * (Math.sin(y * 2.3 + x * 1.1 + 0.7) + 0.5 * Math.sin(y * 5.1 - x * 2.3)),
-      y + a * (Math.sin(x * 2.6 - y * 0.9 + 2.1) + 0.5 * Math.sin(x * 5.7 + y * 1.9))
-    ];
-  }
-  function loose(pts) {
-    const out = [];
-    pts.forEach((q, i) => {
-      if (i) {
-        const o = pts[i - 1], n = Math.ceil(Math.hypot(q[0] - o[0], q[1] - o[1]) / 0.12);
-        for (let k = 1; k < n; k++) out.push(sway([lerp(o[0], q[0], k / n), lerp(o[1], q[1], k / n)]));
-      }
-      out.push(sway(q));
-    });
-    return out;
-  }
-  for (const st of house.strokes) {
-    st.pts = loose(st.pts);
-    st.cum = [0];
-    for (let i = 1; i < st.pts.length; i++) {
-      st.cum.push(st.cum[i - 1] + Math.hypot(st.pts[i][0] - st.pts[i - 1][0], st.pts[i][1] - st.pts[i - 1][1]));
-    }
-    st.len = st.cum[st.cum.length - 1];
-  }
+  // The corners of each plain four-sided shape, remembered so the people at
+  // the windows can be placed inside them.
   for (const f of house.fills) {
-    if (f.pts.length === 5) f.corners = f.pts.slice(0, 4).map(sway);   // remembered for the people at the windows
-    f.pts = loose(f.pts);
+    if (f.pts.length === 5) f.corners = f.pts.slice(0, 4);
   }
-  house.door.quad = loose([...house.door.quad, house.door.quad[0]]);
 
   function drawStroke(s, p) {
     if (p <= 0) return;
@@ -441,12 +409,12 @@
         }
         ctx.globalAlpha = 1;
       }
-      // The drawing itself, on top of the colour.
+      // The pen lines soften as the light comes up, but never quite vanish.
       ctx.strokeStyle = INK;
       for (const s of house.strokes) {
         if (s.layer !== layer) continue;
         const detail = s.phase === "detail";
-        ctx.globalAlpha = lerp(1, detail ? 0.55 : 1, r);        // the pen lines stay; the colour sits under them
+        ctx.globalAlpha = lerp(1, detail ? 0.16 : 0.34, r);
         ctx.lineWidth = (penWidth() * (detail ? 0.6 : 1)) / G;
         drawStroke(s, span(detail ? detailP : outlineP, s.start, s.start + 0.3));
       }
