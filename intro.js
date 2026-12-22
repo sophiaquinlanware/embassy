@@ -221,10 +221,10 @@
       camBlend(camFrom, camWide(), ease(span(st, 0, 3.2)));
       girl.look = ease(span(st, 0.3, 3.4));         // her head tips back as the whole house comes into view
       outlineP = Math.max(outlineP, lerp(0.6, 1, span(st, 0, 2.4)));
-      detailP = span(st, 1.8, 4.6);
-      colourP = span(st, 3.4, 7.2);
-      treeP = span(st, 6.8, 10.2);                  // then the trees come up around it
-      peopleP = span(st, 7.6, 12.6);                // and the people of the house come to the windows
+      detailP = span(st, 1.2, 3.8);
+      colourP = span(st, 2.0, 5.8);
+      treeP = span(st, 5.6, 9.0);                   // then the trees come up around it
+      peopleP = span(st, 6.6, 11.6);                // and the people of the house come to the windows
       if (st >= 13) go("approach");
     }
 
