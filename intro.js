@@ -33,11 +33,11 @@
   let W, H, dpr, G;            // G = the woman's height in pixels
   let L;                       // layout: where things sit in the world
   let tag, word;               // the tagline and the big word, as small pictures
-  let thread;                  // one long path: a line through the word, then her outline
 
   // ---- the story's moving parts --------------------------------------------
   let stage, T, st;            // current stage, total time, time in this stage
   let girl, cam, camFrom;
+  let aim, view;               // where the camera is told to look, and where it has glided to
   let outlineP, detailP, colourP, doorP;
   let raf = 0, last = 0;
 
@@ -56,83 +56,6 @@
     let x = 0;
     [...str].forEach((ch, i) => { g.fillText(ch, x, px); x += widths[i]; });
     return { canvas: c, w, h: px * 1.4, baseline: px };
-  }
-
-  // Walk around the edge of a shape and return that edge as a list of points.
-  // `paint` draws the shape in solid black on a blank canvas of w by h pixels.
-  function outlineOf(paint, w, h) {
-    const S = 2;                                       // work at double size
-    const c = document.createElement("canvas");
-    c.width = Math.ceil(w * S); c.height = Math.ceil(h * S);
-    const g = c.getContext("2d");
-    g.scale(S, S);
-    paint(g);
-    const cw = c.width, ch = c.height;
-    const data = g.getImageData(0, 0, cw, ch).data;
-    const on = (x, y) => x >= 0 && y >= 0 && x < cw && y < ch && data[(y * cw + x) * 4 + 3] > 128;
-
-    // Start at the lowest point: the sole of a foot.
-    let sx = -1, sy = -1;
-    for (let y = ch - 1; y >= 0 && sx < 0; y--) {
-      for (let x = 0; x < cw; x++) if (on(x, y)) { sx = x; sy = y; break; }
-    }
-    if (sx < 0) return [];
-    // Eight neighbours, going clockwise as seen on screen, starting east.
-    const dirs = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
-    const edge = [[sx, sy]];
-    let x = sx, y = sy, from = 2;                      // below the start is empty
-    for (let guard = 0; guard < 40000; guard++) {
-      let moved = false;
-      for (let i = 0; i < 8; i++) {
-        const d = (from + i) % 8;
-        if (on(x + dirs[d][0], y + dirs[d][1])) {
-          x += dirs[d][0]; y += dirs[d][1];
-          from = (d + 5) % 8;
-          moved = true;
-          break;
-        }
-      }
-      if (!moved || (x === sx && y === sy)) break;
-      edge.push([x, y]);
-    }
-    // Thin the points out and smooth away the pixel steps.
-    const thin = edge.filter((_, i) => i % 3 === 0);
-    const n = thin.length;
-    const out = [];
-    for (let i = 0; i < n; i++) {
-      let ax = 0, ay = 0;
-      for (let k = -2; k <= 2; k++) { const p = thin[(i + k + n) % n]; ax += p[0]; ay += p[1]; }
-      out.push([ax / 5 / S, ay / 5 / S]);
-    }
-    out.push(out[0]);
-    return out;
-  }
-
-  // A path that remembers how long it is, so part of it can be drawn.
-  function makePath() {
-    return { x: [], y: [], pen: [], cum: [], length: 0 };
-  }
-  function addPoint(p, x, y, pen) {
-    const n = p.x.length;
-    if (n && pen) p.length += Math.hypot(x - p.x[n - 1], y - p.y[n - 1]);
-    p.x.push(x); p.y.push(y); p.pen.push(pen && n > 0); p.cum.push(p.length);
-  }
-  // Draw only the stretch of the path between distances a and b along it.
-  function drawPart(p, a, b) {
-    if (b <= a) return;
-    ctx.beginPath();
-    let down = false;
-    for (let i = 1; i < p.x.length; i++) {
-      if (!p.pen[i]) { down = false; continue; }
-      const s0 = p.cum[i - 1], s1 = p.cum[i];
-      if (s1 <= a || s0 >= b || s1 === s0) { down = false; continue; }
-      const t0 = clamp((a - s0) / (s1 - s0)), t1 = clamp((b - s0) / (s1 - s0));
-      const x0 = lerp(p.x[i - 1], p.x[i], t0), y0 = lerp(p.y[i - 1], p.y[i], t0);
-      if (!down || t0 > 0) ctx.moveTo(x0, y0);
-      ctx.lineTo(lerp(p.x[i - 1], p.x[i], t1), lerp(p.y[i - 1], p.y[i], t1));
-      down = t1 >= 1;
-    }
-    ctx.stroke();
   }
 
   function setup() {
@@ -175,38 +98,18 @@
     const door = house.door;
     L = {
       margin, girlX, cap, nameBase, wordW,
+      lineY: nameBase - cap * 0.5,              // the thread runs through the middle of the word
       tag: { x: margin, y: tagTop },
       floorStart: margin,
       houseX,
       lookX: houseX + G * (house.LEFT - 0.9),
       footX: houseX + G * house.foot.x,
-      walkSpeed: G * 1.15,
+      walkSpeed: G * 0.85,
       wideScale: Math.min((H * 0.7) / (G * (house.HEIGHT + 0.2)), (W * 0.92) / (G * (house.RIGHT - house.LEFT + 1.9))),
       stairScale: Math.min(1.3, W / (G * 3)),
       doorScale: Math.min(H / (G * 2.4), W / (G * 1.5)),
       inScale: Math.max(H / (G * door.h), W / (G * door.w)) * 1.7
     };
-
-    // The thread: a line pulled out through the middle of the word, then
-    // across to her foot, then all the way around her outline.
-    thread = makePath();
-    addPoint(thread, margin, nameBase - cap * 0.5, false);
-    addPoint(thread, margin + wordW, nameBase - cap * 0.5, true);
-    thread.lettersEnd = thread.length;
-
-    const gw = G * 0.8, gh = G * 1.1;
-    const outline = outlineOf(g => drawGirl(g, gw / 2, gh - 2, G, { solid: true }), gw, gh)
-      .map(p => [girlX - gw / 2 + p[0], -(gh - 2) + p[1]]);
-    const n = thread.x.length;
-    const fromX = thread.x[n - 1], fromY = thread.y[n - 1];
-    const to = outline[0] || [girlX, 0];
-    for (let i = 1; i <= 24; i++) {                    // a soft curve down to her foot
-      const t = i / 24, k = 1 - t;
-      const cx = lerp(fromX, to[0], 0.35), cy = to[1];
-      addPoint(thread, k * k * fromX + 2 * k * t * cx + t * t * to[0], k * k * fromY + 2 * k * t * cy + t * t * to[1], true);
-    }
-    thread.bridgeEnd = thread.length;
-    outline.forEach(p => addPoint(thread, p[0], p[1], true));
   }
 
   function reset() {
@@ -215,6 +118,8 @@
     girl = { x: L.girlX, y: 0, scale: 1, phase: 0, amp: 0, alpha: 0, view: "side", turn: 0 };
     cam = { x: W / 2, y: -H * 0.3, s: 1 };
     camFrom = { ...cam };
+    aim = { ...cam };
+    view = { x: cam.x, y: cam.y, z: Math.log(cam.s) };
     outlineP = detailP = colourP = doorP = 0;
     document.body.classList.remove("inside");
     document.getElementById("inside").setAttribute("aria-hidden", "true");
@@ -251,16 +156,29 @@
   function update(dt) {
     T += dt;
     st += dt;
-    const stride = dt * (7.6 / (G * 1.15));          // phase per pixel walked
+    Object.assign(cam, aim);                         // the story steers the aim...
+    steer(dt);
+    Object.assign(aim, cam);
+    // ...and the picture glides after it, like a camera with some weight to it.
+    const grip = stage === "enter" ? lerp(4, 40, span(st, 0.6, 2.6)) : 3.2;
+    const k = 1 - Math.exp(-dt * grip);
+    view.x += (aim.x - view.x) * k;
+    view.y += (aim.y - view.y) * k;
+    view.z += (Math.log(aim.s) - view.z) * k;
+    cam.x = view.x; cam.y = view.y; cam.s = Math.exp(view.z);
+  }
+
+  function steer(dt) {
+    const stride = dt * (6.4 / (G * 0.85));          // phase per pixel walked
 
     if (stage === "title") {
-      girl.alpha = T >= 4.0 ? 1 : 0;              // drawn, then simply there: solid black
-      if (T >= 4.6) go("walk");
+      girl.alpha = T >= 3.0 ? 1 : 0;              // the line arrives, and she is there: solid black
+      if (T >= 4.5) go("walk");
     }
 
     else if (stage === "walk") {
       const left = L.lookX - girl.x;
-      const speed = L.walkSpeed * Math.min(span(st, 0, 0.6) + 0.05, clamp(left / (G * 0.5), 0.04, 1));
+      const speed = L.walkSpeed * Math.min(ease(span(st, 0, 1.6)) * 0.97 + 0.03, clamp(left / (G * 0.7), 0.03, 1));
       girl.amp = clamp(speed / L.walkSpeed);
       girl.x = Math.min(L.lookX, girl.x + speed * dt);
       girl.phase += speed * stride;
@@ -281,7 +199,7 @@
 
     else if (stage === "approach") {
       const left = L.footX - girl.x;
-      const speed = L.walkSpeed * Math.min(span(st, 0, 0.6) + 0.05, clamp(left / (G * 0.5), 0.04, 1));
+      const speed = L.walkSpeed * Math.min(ease(span(st, 0, 1.6)) * 0.97 + 0.03, clamp(left / (G * 0.7), 0.03, 1));
       girl.amp = clamp(speed / L.walkSpeed);
       girl.x = Math.min(L.footX, girl.x + speed * dt);
       girl.phase += speed * stride;
@@ -295,7 +213,7 @@
     else if (stage === "climb") {
       const u = span(st, 0.2, 3.4);
       girl.amp = Math.min(1, st * 3) * (1 - span(u, 0.92, 1));
-      girl.phase += dt * 7;
+      girl.phase += dt * 5.4;
       girl.x = L.houseX + G * lerp(house.foot.x, house.porch.x, u);
       girl.y = -G * house.porch.y * u;
       girl.scale = lerp(house.foot.size, house.porch.size * 0.9, u);
@@ -307,7 +225,7 @@
     else if (stage === "enter") {
       const u = span(st, 0, 2.8);
       girl.amp = 1 - span(u, 0.5, 0.7);
-      girl.phase += dt * 7;
+      girl.phase += dt * 5.4;
       girl.scale = house.porch.size * lerp(0.9, 0.72, easeOut(span(u, 0, 0.7)));
       camBlend(camFrom, camIn(), easeIn(u));
       if (u >= 1) enterHouse();                     // by now her black shape fills the screen
@@ -504,7 +422,6 @@
     const fade = span(T, 0.2, 1.1);
     const wipe = ease(span(T, 1.9, 3.4));               // 0 = all there, 1 = all gone
     const edge = L.tag.x + tag.w * wipe;
-    const midY = L.tag.y + tag.baseline * 0.72;
 
     if (wipe < 1 && fade > 0) {
       const cut = Math.floor(tag.canvas.width * wipe);
@@ -517,7 +434,7 @@
 
     // Once the words are gone the floor runs on ahead, faster and faster.
     const tau = Math.max(0, T - 3.4);
-    const end = edge + G * 0.1 + G * (0.5 * tau + 2.2 * tau * tau);
+    const end = edge + G * (0.5 * tau + 2.2 * tau * tau);
     const left = cam.x - W / 2 / cam.s - 10, right = cam.x + W / 2 / cam.s + 10;
     const a = Math.max(L.floorStart, left), b = Math.min(end, right);
 
@@ -527,10 +444,9 @@
     ctx.lineWidth = penWidth() * 1.15;
     ctx.beginPath();
     if (wipe < 1) {
-      // The thread leaving the last letter and bending down to the ground.
-      ctx.moveTo(edge, midY);
-      ctx.bezierCurveTo(edge + G * 0.1, midY, edge + G * 0.1, 0, edge + G * 0.1, 0);
-      ctx.lineTo(L.floorStart, 0);
+      // The floor is laid down under the words as they go.
+      ctx.moveTo(L.floorStart, 0);
+      ctx.lineTo(edge, 0);
     } else if (b > a) {
       ctx.moveTo(a, 0);
       ctx.lineTo(b, 0);
@@ -538,13 +454,16 @@
     ctx.stroke();
   }
 
-  // The big word, and the thread it unravels into.
+  // The big word, and the single straight thread it is pulled into.
+  const herLeft = () => L.girlX - G * 0.2, herRight = () => L.girlX + G * 0.2;
+  const herEdge = () => lerp(herLeft(), herRight(), ease(span(T, 3.0, 3.9)));   // how much of her is there yet
   function drawThread() {
     if (T >= 4.2) return;
     const shown = span(T, 0.2, 1.1);
     if (shown <= 0) return;
     // The word is pulled away from its far end, letter by letter...
-    const pulled = ease(span(T, 1.9, 3.3));
+    const pulled = ease(span(T, 1.9, 3.2));
+    const wordEnd = L.margin + L.wordW * (1 - pulled);
     if (pulled < 1) {
       const keep = Math.ceil(word.canvas.width * (L.wordW / word.w) * (1 - pulled));
       ctx.globalAlpha = shown;
@@ -553,16 +472,17 @@
       ctx.globalAlpha = 1;
     }
     if (T < 1.9) return;
-    // ...into a thread that runs off to draw her, and is then used up itself.
+    // ...into a line that runs straight across to where she stands, and into her.
+    const head = T < 3.0 ? lerp(L.margin + L.wordW, herLeft(), ease(span(T, 1.9, 3.0))) : herEdge();
+    const tail = pulled < 1 ? wordEnd : lerp(L.margin, herRight(), ease(span(T, 3.2, 4.2)));
+    if (head <= tail) return;
     ctx.strokeStyle = INK;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
+    ctx.lineCap = "butt";
     ctx.lineWidth = penWidth() * 1.15;
-    const head = lerp(thread.lettersEnd, thread.length, ease(span(T, 1.9, 4.0)));
-    const tail = pulled < 1
-      ? thread.lettersEnd * (1 - pulled)
-      : lerp(0, thread.bridgeEnd, ease(span(T, 3.3, 4.2)));
-    drawPart(thread, tail, head);
+    ctx.beginPath();
+    ctx.moveTo(tail, L.lineY);
+    ctx.lineTo(head, L.lineY);
+    ctx.stroke();
   }
 
   function drawFrame() {
@@ -584,7 +504,15 @@
         drawGirl(ctx, 0, girl.y, h, { ...o, view: girl.turn < 0.5 ? "side" : "back", alpha: girl.alpha });
         ctx.restore();
       } else {
+        const arriving = stage === "title" && T < 3.9;
+        if (arriving) {                            // only the part of her the line has reached
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(herLeft() - 2, -G * 1.2, herEdge() - herLeft() + 2, G * 1.3);
+          ctx.clip();
+        }
         drawGirl(ctx, girl.x, girl.y, h, { ...o, view: girl.view, alpha: girl.alpha });
+        if (arriving) ctx.restore();
       }
     }
   }
