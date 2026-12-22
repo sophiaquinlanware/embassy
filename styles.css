@@ -4,6 +4,7 @@
   --night: #000000;
   --text: #f0f0ec;
   --muted: #6b6b66;
+  --column: 900px;
 }
 
 * { box-sizing: border-box; }
@@ -50,10 +51,11 @@ html, body {
 }
 .quiet:hover, .quiet:focus-visible { color: var(--ink); outline: none; }
 
-/* Inside the house: a black room, the film, and almost nothing else. */
+/* Inside the house: a black room, the film, the gallery, and almost nothing else. */
 #inside {
   position: fixed;
   inset: 0;
+  overflow-y: auto;
   background: var(--night);
   color: var(--text);
   opacity: 0;
@@ -68,7 +70,7 @@ body.inside #inside {
 body.inside #skip { opacity: 0; pointer-events: none; }
 body.inside .quiet:hover, body.inside .quiet:focus-visible { color: var(--text); }
 
-#film { position: absolute; inset: 0; }
+#film { position: relative; height: 100vh; height: 100dvh; }
 #film video, #film iframe {
   position: absolute;
   inset: 0;
@@ -76,37 +78,19 @@ body.inside .quiet:hover, body.inside .quiet:focus-visible { color: var(--text);
   height: 100%;
   border: 0;
   object-fit: cover;
-  opacity: 0;
-  transition: opacity 2.4s ease 0.8s;
-}
-body.inside #film video, body.inside #film iframe { opacity: 1; }
-
-.note {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  height: 1em;
-  text-align: center;
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  color: var(--muted);
 }
 
 /* The same words the page opened with, now white on black. */
 .mark {
-  position: absolute;
-  left: max(24px, 6vw);
-  bottom: max(18px, 4vh);
   display: flex;
   flex-direction: column;
   gap: 4px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 2s ease 1.6s;
+  max-width: var(--column);
+  margin: 0 auto;
+  padding: 28px 20px 22px;
 }
-body.inside .mark { opacity: 1; }
 .mark .name {
-  font-size: clamp(20px, 3.2vh, 34px);
+  font-size: clamp(18px, 2.6vh, 28px);
   font-weight: 700;
   letter-spacing: 0.14em;
 }
@@ -114,4 +98,78 @@ body.inside .mark { opacity: 1; }
   font-size: 12px;
   letter-spacing: 0.06em;
   color: var(--muted);
+}
+
+/* The gallery: always three square tiles across, in one centred column. */
+.grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  max-width: var(--column);
+  margin: 0 auto;
+  padding: 0 20px 96px;
+}
+.tile {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: #161616;
+  aspect-ratio: 1;
+  cursor: zoom-in;
+}
+.tile img, .tile video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.25s ease;
+}
+.tile:hover img, .tile:hover video { transform: scale(1.03); }
+.tile:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+
+.note {
+  margin: 30vh 0 0;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  color: var(--muted);
+}
+
+/* One photo or film, full size. */
+.viewer {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.94);
+}
+.viewer::backdrop { background: #000; }
+#viewer-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 4vh 4vw;
+}
+#viewer-stage img, #viewer-stage video {
+  max-width: 100%;
+  max-height: 92vh;
+  object-fit: contain;
+}
+.viewer-close {
+  position: absolute;
+  top: 10px;
+  right: 16px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
 }

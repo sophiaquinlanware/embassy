@@ -15,20 +15,33 @@
 
   <!-- What you see once you have walked through the door. -->
   <section id="inside" aria-hidden="true">
-    <div id="film"></div>
-    <p id="film-note" class="note" hidden>the house tour film goes here</p>
-    <div class="mark">
+    <!-- The house tour film, once one is set in config.js. -->
+    <div id="film" hidden></div>
+
+    <header class="mark">
       <span class="name">EMBASSY</span>
       <span class="tag" id="inside-tag"></span>
-    </div>
+    </header>
+
+    <!-- Photos and films of the house, listed in media.js. -->
+    <ul id="grid" class="grid"></ul>
+    <p id="film-note" class="note" hidden>photos and films of the house go here</p>
+
     <button type="button" id="replay" class="quiet" aria-label="Play the opening again">again</button>
   </section>
+
+  <dialog id="viewer" class="viewer" aria-label="Viewer">
+    <button type="button" id="viewer-close" class="viewer-close" aria-label="Close">&times;</button>
+    <div id="viewer-stage"></div>
+  </dialog>
 
   <button type="button" id="skip" class="quiet">skip</button>
 
   <script src="config.js"></script>
+  <script src="media.js"></script>
   <script src="house.js"></script>
   <script src="girl.js"></script>
   <script src="intro.js"></script>
+  <script src="gallery.js"></script>
 </body>
 </html>

@@ -13,15 +13,10 @@ window.EMBASSY = {
   video: "",
   youtube: "",
 
-  // The colours the house drawing fills in with.
+  // The only three colours on the site, besides the black line.
   colors: {
-    wall:  "#ddd5c5",   // the main body of the house
-    base:  "#c4bcab",   // the ground floor behind the stairs
-    trim:  "#f6f3ec",   // columns, cornice, window frames
-    roof:  "#39393b",
-    glass: "#b7c5ca",
-    door:  "#7b2d26",
-    stone: "#cdc8bc",   // the front steps
-    glow:  "#f2c46d"    // the light that spills out when the door opens
+    teal:  "#1c9fa6",   // the body of the house
+    navy:  "#34336b",   // the darker blue of its bands, windows and door
+    white: "#ffffff"    // trim, columns, stonework, and the light in the doorway
   }
 };

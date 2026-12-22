@@ -1,12 +1,13 @@
-// The opening of the Embassy site, told as one continuous drawing:
+// The opening of the Embassy site, told as one continuous line drawing:
 //
 //   title     white page, EMBASSY and the tagline in the bottom-left corner.
-//             The word turns into a girl; the tagline crumbles into a floor.
-//   walk      she walks, the floor runs ahead of her, and the house starts to
-//             sketch itself out of the floor.
-//   look      she stops and looks up. The camera pulls back, the sketch is
-//             finished, details appear, and colour washes in.
-//   approach  she walks to the foot of the stairs as the camera moves in.
+//             The word unravels like a thread and the thread draws a woman.
+//             The tagline is pulled down into a line that becomes the floor.
+//   walk      she walks, the floor runs ahead of her, and the same line starts
+//             to draw the house.
+//   look      she stops and looks up. The camera pulls back, the drawing is
+//             finished, details appear, and colour comes in.
+//   approach  she walks to the foot of the steps as the camera moves in.
 //   climb     we follow behind her up the steps. The door opens.
 //   enter     she steps into the light, and so do we.
 //   inside    the black room where the house tour film plays.
@@ -27,17 +28,33 @@
   const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   const easeOut = t => 1 - Math.pow(1 - t, 3);
   const easeIn = t => t * t * t;
-  let seed = 7;
-  const rand = () => {                      // repeatable "random" numbers
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
+
+  // ---- the letters of the big word, each as a single pen stroke --------------
+  // Drawn in a box 1 tall, with y going up from the line the letters sit on.
+  const bowl = (cx, cy, r, from, to, steps = 14) => {
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const a = ((from + (to - from) * (i / steps)) * Math.PI) / 180;
+      pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+    return pts;
   };
+  const GLYPHS = {
+    E: { w: 0.6, pts: [[0.6, 1], [0, 1], [0, 0.52], [0.48, 0.52], [0, 0.52], [0, 0], [0.6, 0]] },
+    M: { w: 0.9, pts: [[0, 0], [0, 1], [0.45, 0.28], [0.9, 1], [0.9, 0]] },
+    B: { w: 0.64, pts: [[0, 0], [0, 1], [0.36, 1], ...bowl(0.36, 0.76, 0.24, 90, -90), [0, 0.52], [0.38, 0.52], ...bowl(0.38, 0.26, 0.26, 90, -90), [0, 0]] },
+    A: { w: 0.82, pts: [[0, 0], [0.41, 1], [0.82, 0], [0.68, 0.34], [0.14, 0.34]] },
+    S: { w: 0.6, pts: [...bowl(0.3, 0.745, 0.255, 25, 270, 18), ...bowl(0.3, 0.255, 0.255, 90, -155, 18)] },
+    Y: { w: 0.78, pts: [[0, 1], [0.39, 0.46], [0.78, 1], [0.39, 0.46], [0.39, 0]] },
+    " ": { w: 0.4, pts: [] }
+  };
+  const TRACK = 0.24;                       // space between letters
 
   // ---- everything that depends on the size of the window --------------------
-  let W, H, dpr, G;            // G = the girl's height in pixels
+  let W, H, dpr, G;            // G = the woman's height in pixels
   let L;                       // layout: where things sit in the world
-  let name, tag;               // the two pieces of text, as images and dots
-  let dots, crumbs;            // dots for EMBASSY -> girl, and tagline -> floor
+  let tag;                     // the tagline, as a small picture
+  let thread;                  // one long path: the letters, then her outline
 
   // ---- the story's moving parts --------------------------------------------
   let stage, T, st;            // current stage, total time, time in this stage
@@ -45,40 +62,98 @@
   let outlineP, detailP, colourP, doorP;
   let raf = 0, last = 0;
 
-  function makeText(str, px, weight, tracking, count) {
+  function makeText(str, px) {
     const c = document.createElement("canvas");
     const g = c.getContext("2d");
-    const font = `${weight} ${px}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+    const font = `400 ${px}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
     g.font = font;
-    const widths = [...str].map(ch => g.measureText(ch).width + px * tracking);
+    const widths = [...str].map(ch => g.measureText(ch).width + px * 0.06);
     const w = widths.reduce((a, b) => a + b, 0);
-    const h = px * 1.3;
     c.width = Math.ceil(w * dpr) + 2;
-    c.height = Math.ceil(h * dpr) + 2;
+    c.height = Math.ceil(px * 1.4 * dpr) + 2;
     g.scale(dpr, dpr);
     g.font = font;
     g.fillStyle = INK;
-    g.textBaseline = "alphabetic";
     let x = 0;
     [...str].forEach((ch, i) => { g.fillText(ch, x, px); x += widths[i]; });
-    return { canvas: c, w, h, baseline: px, points: sample(c, count) };
+    return { canvas: c, w, h: px * 1.4, baseline: px };
   }
 
-  // Pick `count` random spots that land on ink, in ordinary (CSS) pixels.
-  function sample(c, count) {
-    const data = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
-    const inked = [];
-    for (let i = 3, p = 0; i < data.length; i += 4, p++) if (data[i] > 128) inked.push(p);
-    const pts = [];
-    if (!inked.length) return pts;
-    for (let i = 0; i < count; i++) {
-      const p = inked[Math.floor(rand() * inked.length)];
-      pts.push({
-        x: ((p % c.width) + rand()) / dpr,
-        y: (Math.floor(p / c.width) + rand()) / dpr
-      });
+  // Walk around the edge of a shape and return that edge as a list of points.
+  // `paint` draws the shape in solid black on a blank canvas of w by h pixels.
+  function outlineOf(paint, w, h) {
+    const S = 2;                                       // work at double size
+    const c = document.createElement("canvas");
+    c.width = Math.ceil(w * S); c.height = Math.ceil(h * S);
+    const g = c.getContext("2d");
+    g.scale(S, S);
+    paint(g);
+    const cw = c.width, ch = c.height;
+    const data = g.getImageData(0, 0, cw, ch).data;
+    const on = (x, y) => x >= 0 && y >= 0 && x < cw && y < ch && data[(y * cw + x) * 4 + 3] > 128;
+
+    // Start at the lowest point: the sole of a foot.
+    let sx = -1, sy = -1;
+    for (let y = ch - 1; y >= 0 && sx < 0; y--) {
+      for (let x = 0; x < cw; x++) if (on(x, y)) { sx = x; sy = y; break; }
     }
-    return pts;
+    if (sx < 0) return [];
+    // Eight neighbours, going clockwise as seen on screen, starting east.
+    const dirs = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+    const edge = [[sx, sy]];
+    let x = sx, y = sy, from = 2;                      // below the start is empty
+    for (let guard = 0; guard < 40000; guard++) {
+      let moved = false;
+      for (let i = 0; i < 8; i++) {
+        const d = (from + i) % 8;
+        if (on(x + dirs[d][0], y + dirs[d][1])) {
+          x += dirs[d][0]; y += dirs[d][1];
+          from = (d + 5) % 8;
+          moved = true;
+          break;
+        }
+      }
+      if (!moved || (x === sx && y === sy)) break;
+      edge.push([x, y]);
+    }
+    // Thin the points out and smooth away the pixel steps.
+    const thin = edge.filter((_, i) => i % 3 === 0);
+    const n = thin.length;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      let ax = 0, ay = 0;
+      for (let k = -2; k <= 2; k++) { const p = thin[(i + k + n) % n]; ax += p[0]; ay += p[1]; }
+      out.push([ax / 5 / S, ay / 5 / S]);
+    }
+    out.push(out[0]);
+    return out;
+  }
+
+  // A path that remembers how long it is, so part of it can be drawn.
+  function makePath() {
+    return { x: [], y: [], pen: [], cum: [], length: 0 };
+  }
+  function addPoint(p, x, y, pen) {
+    const n = p.x.length;
+    if (n && pen) p.length += Math.hypot(x - p.x[n - 1], y - p.y[n - 1]);
+    p.x.push(x); p.y.push(y); p.pen.push(pen && n > 0); p.cum.push(p.length);
+  }
+  // Draw only the stretch of the path between distances a and b along it.
+  function drawPart(p, a, b) {
+    if (b <= a) return;
+    ctx.beginPath();
+    let down = false;
+    for (let i = 1; i < p.x.length; i++) {
+      if (!p.pen[i]) { down = false; continue; }
+      const s0 = p.cum[i - 1], s1 = p.cum[i];
+      if (s1 <= a || s0 >= b || s1 === s0) { down = false; continue; }
+      const t0 = clamp((a - s0) / (s1 - s0)), t1 = clamp((b - s0) / (s1 - s0));
+      const x0 = lerp(p.x[i - 1], p.x[i], t0), y0 = lerp(p.y[i - 1], p.y[i], t0);
+      if (!down || t0 > 0) ctx.moveTo(x0, y0);
+      ctx.lineTo(lerp(p.x[i - 1], p.x[i], t1), lerp(p.y[i - 1], p.y[i], t1));
+      down = t1 >= 1;
+    }
+    ctx.stroke();
   }
 
   function setup() {
@@ -88,76 +163,68 @@
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     G = clamp(H * 0.2, 80, 240);
-    seed = 7;
 
     const margin = Math.max(24, W * 0.06);
-    const floorY = H * 0.8;                 // where the floor sits on screen
 
-    // Text sizes, shrunk if the window is too narrow for the big word.
-    let namePx = G * 0.36;
+    // The tagline, shrunk if the window is too narrow for it.
     let tagPx = Math.max(11, G * 0.085);
-    name = makeText(cfg.name, namePx, 700, 0.14, 10);
-    const fit = Math.min(1, (W - margin * 2) / name.w);
-    namePx *= fit;
-    name = makeText(cfg.name, namePx, 700, 0.14, 1700);
-    tag = makeText(cfg.tagline, tagPx, 400, 0.06, 650);
+    tag = makeText(cfg.tagline, tagPx);
     if (tag.w > W - margin * 2) {
       tagPx *= (W - margin * 2) / tag.w;
-      tag = makeText(cfg.tagline, tagPx, 400, 0.06, 650);
+      tag = makeText(cfg.tagline, tagPx);
     }
+
+    // The big word: how wide it is at a letter height of 1, then scaled to
+    // leave room for the woman to appear beside it.
+    const letters = [...cfg.name.toUpperCase()].filter(ch => GLYPHS[ch]);
+    const unitW = letters.reduce((w, ch) => w + GLYPHS[ch].w + TRACK, -TRACK);
+    const cap = Math.min(G * 0.32, (W - margin * 2 - G * 0.75) / unitW);
+    const wordW = unitW * cap;
 
     // The world: x runs to the right, the floor is y = 0, up is negative.
     // At the start the camera is placed so world x equals screen x.
     const tagTop = -G * 0.1 - tag.baseline;
-    const nameTop = tagTop - name.h * 0.92;
-    const girlX = margin + G * 0.3;
-    const houseX = Math.max(W + G * 3, girlX + G * 8);
+    const nameBase = tagTop - cap * 0.42;
+    const girlX = margin + wordW + G * 0.48;
+    const houseX = Math.max(W + G * (0.4 - house.LEFT), girlX + G * 8);
+    const door = house.door;
     L = {
-      margin, floorY, girlX,
+      margin, girlX, cap, nameBase,
       tag: { x: margin, y: tagTop },
-      name: { x: margin, y: nameTop },
-      floorStart: girlX - G * 0.45,
+      floorStart: margin,
       houseX,
-      lookX: houseX - G * 3.3,
+      lookX: houseX + G * (house.LEFT - 0.9),
+      footX: houseX + G * house.foot.x,
       walkSpeed: G * 1.15,
-      wideScale: Math.min((H * 0.68) / (G * 5.6), (W * 0.92) / (G * 6.4)),
-      stairScale: Math.min(1.25, W / (G * 3.2)),
-      doorScale: Math.min(H / (G * 2.6), W / (G * 1.6))
+      wideScale: Math.min((H * 0.7) / (G * (house.HEIGHT + 0.2)), (W * 0.92) / (G * (house.RIGHT - house.LEFT + 1.9))),
+      stairScale: Math.min(1.3, W / (G * 3)),
+      doorScale: Math.min(H / (G * 2.4), W / (G * 1.5)),
+      inScale: Math.max(H / (G * door.h), W / (G * door.w)) * 1.7
     };
-    L.inScale = Math.max(H / (G * 0.9), W / (G * 0.6)) * 1.5;
 
-    // Dots that start as the word EMBASSY and end as the girl.
-    const off = document.createElement("canvas");
-    const gw = G * 0.7, gh = G * 1.1;
-    off.width = Math.ceil(gw * dpr);
-    off.height = Math.ceil(gh * dpr);
-    const og = off.getContext("2d");
-    og.scale(dpr, dpr);
-    drawGirl(og, gw / 2, gh - 2, G, { phase: 0, amp: 0 });
-    const body = sample(off, name.points.length)
-      .map(p => ({ x: girlX - gw / 2 + p.x, y: -(gh - 2) + p.y }))
-      .sort((a, b) => b.y - a.y);                       // feet first
-    const letters = name.points
-      .map(p => ({ x: L.name.x + p.x, y: L.name.y + p.y }))
-      .sort((a, b) => a.x - b.x);                       // left to right
-    dots = letters.map((from, i) => ({
-      from, to: body[i],
-      delay: (i / letters.length) * 0.7 + rand() * 0.45,
-      swirl: (rand() - 0.5) * G * 0.5,
-      r: 0.9 + rand() * 0.5
-    }));
+    // The thread: every letter in turn, then a line across to her foot, then
+    // all the way around her outline.
+    thread = makePath();
+    let x = margin;
+    for (const ch of letters) {
+      GLYPHS[ch].pts.forEach((p, i) => addPoint(thread, x + p[0] * cap, nameBase - p[1] * cap, i > 0));
+      x += (GLYPHS[ch].w + TRACK) * cap;
+    }
+    thread.lettersEnd = thread.length;
 
-    // Crumbs that start as the tagline and fall to become the floor.
-    crumbs = tag.points.map(p => {
-      const x = L.tag.x + p.x;
-      return {
-        x, y: L.tag.y + p.y,
-        delay: (p.x / tag.w) * 0.9 + rand() * 0.35,
-        drift: (rand() - 0.5) * G * 0.08,
-        rest: L.floorStart + Math.pow(rand(), 1.4) * G * 7,
-        r: 0.7 + rand() * 0.4
-      };
-    });
+    const gw = G * 0.8, gh = G * 1.1;
+    const outline = outlineOf(g => drawGirl(g, gw / 2, gh - 2, G, { solid: true }), gw, gh)
+      .map(p => [girlX - gw / 2 + p[0], -(gh - 2) + p[1]]);
+    const n = thread.x.length;
+    const fromX = thread.x[n - 1], fromY = thread.y[n - 1];
+    const to = outline[0] || [girlX, 0];
+    for (let i = 1; i <= 24; i++) {                    // a soft curve down to her foot
+      const t = i / 24, k = 1 - t;
+      const cx = lerp(fromX, to[0], 0.35), cy = to[1];
+      addPoint(thread, k * k * fromX + 2 * k * t * cx + t * t * to[0], k * k * fromY + 2 * k * t * cy + t * t * to[1], true);
+    }
+    thread.bridgeEnd = thread.length;
+    outline.forEach(p => addPoint(thread, p[0], p[1], true));
   }
 
   function reset() {
@@ -178,11 +245,16 @@
   }
 
   // Camera positions. x/y is the world point at the centre of the screen.
-  const camFollow = () => ({ x: Math.max(W / 2, girl.x + W * 0.22), y: -H * 0.3, s: 1 });
-  const camWide = () => ({ x: L.houseX - G * 0.45, y: (-H * 0.36) / L.wideScale, s: L.wideScale });
-  const camStairs = () => ({ x: L.houseX, y: -G * 1.25, s: L.stairScale });
-  const camDoor = () => ({ x: L.houseX, y: -G * 1.7, s: L.doorScale });
-  const camIn = () => ({ x: L.houseX, y: -G * 1.62, s: L.inScale });
+  function camFollow() {
+    // She starts wherever the word left her, and drifts to a third of the way across.
+    const startAt = Math.max(L.girlX, W * 0.28);
+    const anchor = lerp(startAt, W * 0.28, ease(span(st, 0, 3.5)));
+    return { x: Math.max(W / 2, girl.x + W / 2 - anchor), y: -H * 0.3, s: 1 };
+  }
+  const camWide = () => ({ x: L.houseX + G * ((house.LEFT + house.RIGHT) / 2 - 0.6), y: (-H * 0.36) / L.wideScale, s: L.wideScale });
+  const camStairs = () => ({ x: L.footX, y: -G * (house.porch.y + 0.25), s: L.stairScale });
+  const camDoor = () => ({ x: L.houseX + G * house.door.x, y: -G * (house.door.y + 0.1), s: L.doorScale });
+  const camIn = () => ({ x: L.houseX + G * house.door.x, y: -G * house.door.y, s: L.inScale });
   function camBlend(a, b, t) {
     cam.x = lerp(a.x, b.x, t);
     cam.y = lerp(a.y, b.y, t);
@@ -196,8 +268,8 @@
     const stride = dt * (7.6 / (G * 1.15));          // phase per pixel walked
 
     if (stage === "title") {
-      girl.alpha = span(T, 3.9, 4.3);
-      if (T >= 4.3) go("walk");
+      girl.alpha = span(T, 4.0, 4.5);
+      if (T >= 4.6) go("walk");
     }
 
     else if (stage === "walk") {
@@ -222,13 +294,14 @@
     }
 
     else if (stage === "approach") {
-      const left = L.houseX - girl.x;
+      const left = L.footX - girl.x;
       const speed = L.walkSpeed * Math.min(span(st, 0, 0.6) + 0.05, clamp(left / (G * 0.5), 0.04, 1));
       girl.amp = clamp(speed / L.walkSpeed);
-      girl.x = Math.min(L.houseX, girl.x + speed * dt);
+      girl.x = Math.min(L.footX, girl.x + speed * dt);
       girl.phase += speed * stride;
-      const done = 1 - left / (L.houseX - L.lookX);
-      camBlend(camFrom, camStairs(), ease(clamp(done)));
+      const done = clamp(1 - left / (L.footX - L.lookX));
+      girl.scale = lerp(1, house.foot.size, ease(done));   // the steps are a little way off
+      camBlend(camFrom, camStairs(), ease(done));
       girl.turn = span(done, 0.9, 1);               // she turns to face the door
       if (left < 0.5) { girl.turn = 1; girl.view = "back"; go("climb"); }
     }
@@ -237,8 +310,9 @@
       const u = span(st, 0.2, 3.4);
       girl.amp = Math.min(1, st * 3) * (1 - span(u, 0.92, 1));
       girl.phase += dt * 7;
-      girl.y = -G * house.PORCH * u;
-      girl.scale = lerp(1, 0.78, u);                // further away, so smaller
+      girl.x = L.houseX + G * lerp(house.foot.x, house.porch.x, u);
+      girl.y = -G * house.porch.y * u;
+      girl.scale = lerp(house.foot.size, house.porch.size * 0.9, u);
       camBlend(camFrom, camDoor(), ease(span(st, 0, 3.6)));
       doorP = ease(span(u, 0.45, 1));
       if (st >= 3.8) go("enter");
@@ -248,7 +322,7 @@
       const u = span(st, 0, 2.8);
       girl.amp = 1 - span(u, 0.5, 0.7);
       girl.phase += dt * 7;
-      girl.scale = lerp(0.78, 0.6, easeOut(span(u, 0, 0.7)));
+      girl.scale = house.porch.size * lerp(0.9, 0.72, easeOut(span(u, 0, 0.7)));
       girl.alpha = 1 - span(u, 0.35, 0.75);         // lost in the light
       camBlend(camFrom, camIn(), easeIn(u));
       if (u >= 1) enterHouse();
@@ -260,23 +334,20 @@
     ctx.setTransform(dpr * cam.s, 0, 0, dpr * cam.s,
       dpr * (W / 2 - cam.x * cam.s), dpr * (H / 2 - cam.y * cam.s));
   }
-  const penWidth = () => 1.5 / Math.pow(cam.s, 0.55);   // lines stay fine when zoomed
+  const penWidth = () => 1.5 / Math.pow(cam.s, 0.8);   // lines stay fine when zoomed
 
   function drawStroke(s, p) {
-    if (p <= 0) return null;
+    if (p <= 0) return;
     const target = s.len * p;
-    let tip = s.pts[0];
     ctx.beginPath();
-    ctx.moveTo(tip[0], tip[1]);
+    ctx.moveTo(s.pts[0][0], s.pts[0][1]);
     for (let i = 1; i < s.pts.length; i++) {
-      if (s.cum[i] <= target) { tip = s.pts[i]; ctx.lineTo(tip[0], tip[1]); continue; }
+      if (s.cum[i] <= target) { ctx.lineTo(s.pts[i][0], s.pts[i][1]); continue; }
       const f = (target - s.cum[i - 1]) / (s.cum[i] - s.cum[i - 1]);
-      tip = [lerp(s.pts[i - 1][0], s.pts[i][0], f), lerp(s.pts[i - 1][1], s.pts[i][1], f)];
-      ctx.lineTo(tip[0], tip[1]);
+      ctx.lineTo(lerp(s.pts[i - 1][0], s.pts[i][0], f), lerp(s.pts[i - 1][1], s.pts[i][1], f));
       break;
     }
     ctx.stroke();
-    return p < 1 ? tip : null;
   }
 
   function drawHouse() {
@@ -284,125 +355,119 @@
     ctx.save();
     ctx.translate(L.houseX, 0);
     ctx.scale(G, -G);                       // house units, with up as up
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
 
-    if (colourP > 0) {
-      ctx.globalAlpha = colourP;
+    for (let layer = 0; layer < house.LAYERS; layer++) {
+      // Shapes are always painted in paper white first, so nearer parts hide
+      // the lines behind them; their real colour is laid over that later.
       for (const f of house.fills) {
-        ctx.fillStyle = cfg.colors[f.color];
+        if (f.layer !== layer) continue;
         ctx.beginPath();
         f.pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
         ctx.closePath();
+        ctx.fillStyle = "#fff";
         ctx.fill();
+        if (colourP > 0 && f.color !== "white") {
+          ctx.globalAlpha = colourP;
+          ctx.fillStyle = cfg.colors[f.color];
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
       }
-      ctx.globalAlpha = 1;
+      ctx.strokeStyle = INK;
+      for (const s of house.strokes) {
+        if (s.layer !== layer) continue;
+        const detail = s.phase === "detail";
+        ctx.lineWidth = (penWidth() * (detail ? 0.6 : 1)) / G;
+        drawStroke(s, span(detail ? detailP : outlineP, s.start, s.start + 0.3));
+      }
     }
 
-    ctx.strokeStyle = ctx.fillStyle = INK;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    const tips = [];
-    for (const s of house.strokes) {
-      const detail = s.phase === "detail";
-      const p = span(detail ? detailP : outlineP, s.start, s.start + 0.3);
-      ctx.lineWidth = (penWidth() * (detail ? 0.6 : 1)) / G;
-      const tip = drawStroke(s, p);
-      if (tip) tips.push(tip);
-    }
-    // A dot rides the tip of every line still being drawn.
-    for (const t of tips) {
-      ctx.beginPath();
-      ctx.arc(t[0], t[1], (penWidth() * 1.5) / G, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // The door opening: warm light spreading from the middle.
+    // The door opening onto white light.
     if (doorP > 0) {
-      const d = house.DOOR;
-      ctx.save();
+      const q = house.door.quad;
+      ctx.globalAlpha = doorP;
+      ctx.fillStyle = cfg.colors.white;
       ctx.beginPath();
-      ctx.moveTo(-d.halfW, d.bottom);
-      ctx.lineTo(-d.halfW, d.top);
-      ctx.arc(0, d.top, d.halfW, Math.PI, 0, true);
-      ctx.lineTo(d.halfW, d.bottom);
+      q.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
       ctx.closePath();
-      ctx.clip();
-      ctx.fillStyle = cfg.colors.glow;
-      ctx.fillRect(-d.halfW * doorP, d.bottom, d.halfW * 2 * doorP, d.top + d.halfW - d.bottom);
-      ctx.restore();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = penWidth() / G;
+      ctx.stroke();
     }
     ctx.restore();
   }
 
+  // The tagline, and the floor it is pulled down into.
   function drawFloor() {
-    const tau = T - 3.0;
-    if (tau <= 0) return;
-    const end = L.floorStart + G * (0.5 * tau + 2.2 * tau * tau);
+    const fade = span(T, 0.2, 1.1);
+    const wipe = ease(span(T, 1.9, 3.4));               // 0 = all there, 1 = all gone
+    const edge = L.tag.x + tag.w * wipe;
+    const midY = L.tag.y + tag.baseline * 0.72;
+
+    if (wipe < 1 && fade > 0) {
+      const cut = Math.floor(tag.canvas.width * wipe);
+      ctx.globalAlpha = fade;
+      ctx.drawImage(tag.canvas, cut, 0, tag.canvas.width - cut, tag.canvas.height,
+        L.tag.x + cut / dpr, L.tag.y, (tag.canvas.width - cut) / dpr, tag.canvas.height / dpr);
+      ctx.globalAlpha = 1;
+    }
+    if (wipe <= 0) return;
+
+    // Once the words are gone the floor runs on ahead, faster and faster.
+    const tau = Math.max(0, T - 3.4);
+    const end = edge + G * 0.1 + G * (0.5 * tau + 2.2 * tau * tau);
     const left = cam.x - W / 2 / cam.s - 10, right = cam.x + W / 2 / cam.s + 10;
     const a = Math.max(L.floorStart, left), b = Math.min(end, right);
-    if (b <= a) return;
-    ctx.strokeStyle = ctx.fillStyle = INK;
+
+    ctx.strokeStyle = INK;
     ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.lineWidth = penWidth() * 1.15;
     ctx.beginPath();
-    ctx.moveTo(a, 0);
-    ctx.lineTo(b, 0);
+    if (wipe < 1) {
+      // The thread leaving the last letter and bending down to the ground.
+      ctx.moveTo(edge, midY);
+      ctx.bezierCurveTo(edge + G * 0.1, midY, edge + G * 0.1, 0, edge + G * 0.1, 0);
+      ctx.lineTo(L.floorStart, 0);
+    } else if (b > a) {
+      ctx.moveTo(a, 0);
+      ctx.lineTo(b, 0);
+    }
     ctx.stroke();
 
-    // Specks under the line, so you can feel the ground moving past.
+    // Small stitches under the line, so you can feel the ground moving past.
+    if (b <= a) return;
     const gap = G * 0.37;
+    ctx.lineWidth = penWidth() * 0.8;
+    ctx.beginPath();
     for (let k = Math.floor(a / gap); k * gap < b; k++) {
       const n = Math.abs(Math.sin(k * 91.7) * 43758.5453) % 1;
       const x = k * gap + n * gap;
-      if (x < a || x > b || n < 0.35) continue;
-      ctx.beginPath();
-      ctx.arc(x, G * (0.03 + n * 0.05), penWidth() * (0.45 + n * 0.5), 0, Math.PI * 2);
-      ctx.fill();
+      if (x < a || x > b || n < 0.45) continue;
+      ctx.moveTo(x, G * 0.025);
+      ctx.lineTo(x, G * (0.04 + n * 0.035));
     }
+    ctx.stroke();
   }
 
-  function drawTitle() {
-    if (T > 6.5) return;
-    ctx.fillStyle = INK;
-
-    // The crisp words, fading in, then handing over to dots.
-    const crisp = span(T, 0.2, 1.1) * (1 - span(T, 1.5, 1.9));
-    if (crisp > 0) {
-      ctx.globalAlpha = crisp;
-      ctx.drawImage(name.canvas, L.name.x, L.name.y, name.canvas.width / dpr, name.canvas.height / dpr);
-      ctx.drawImage(tag.canvas, L.tag.x, L.tag.y, tag.canvas.width / dpr, tag.canvas.height / dpr);
-    }
-    const asDots = span(T, 1.5, 1.9);
-    if (asDots <= 0) { ctx.globalAlpha = 1; return; }
-
-    // EMBASSY -> girl.
-    const fade = asDots * (1 - span(T, 4.0, 4.5));
-    if (fade > 0) {
-      ctx.globalAlpha = fade;
-      ctx.beginPath();
-      for (const d of dots) {
-        const p = ease(span(T, 1.75 + d.delay, 3.1 + d.delay));
-        const bow = Math.sin(Math.PI * p) * d.swirl;
-        const x = lerp(d.from.x, d.to.x, p) + bow * 0.4;
-        const y = lerp(d.from.y, d.to.y, p) - Math.abs(bow);
-        ctx.moveTo(x + d.r, y);
-        ctx.arc(x, y, d.r, 0, Math.PI * 2);
-      }
-      ctx.fill();
-    }
-
-    // Tagline -> floor.
-    ctx.globalAlpha = asDots;
-    for (const c of crumbs) {
-      const fall = span(T, 1.9 + c.delay, 2.5 + c.delay);
-      const slide = ease(span(T, 2.6 + c.delay, 4.4 + c.delay));
-      if (slide >= 1) continue;
-      const x = lerp(c.x + c.drift * fall, c.rest, slide);
-      const y = lerp(c.y, -1, fall * fall);
-      ctx.globalAlpha = asDots * (1 - span(slide, 0.6, 1));
-      ctx.beginPath();
-      ctx.arc(x, y, c.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+  // The big word, and the thread it unravels into.
+  function drawThread() {
+    const alpha = span(T, 0.2, 1.1) * (1 - span(T, 4.2, 4.6));
+    if (alpha <= 0) return;
+    const bold = L.cap * 0.15;
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = INK;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    // First the heavy letters slim down to a thread...
+    ctx.lineWidth = lerp(bold, penWidth() * 1.15, ease(span(T, 1.2, 1.9)));
+    // ...then the far end runs off to draw her while the near end is used up.
+    const head = lerp(thread.lettersEnd, thread.length, ease(span(T, 1.9, 4.0)));
+    const tail = lerp(0, thread.bridgeEnd, ease(span(T, 2.1, 4.2)));
+    drawPart(thread, tail, head);
     ctx.globalAlpha = 1;
   }
 
@@ -413,7 +478,7 @@
     useCamera();
     drawHouse();
     drawFloor();
-    drawTitle();
+    drawThread();
     if (girl.alpha > 0) {
       const h = G * girl.scale;
       const o = { phase: girl.phase, amp: girl.amp };
@@ -426,17 +491,6 @@
         ctx.restore();
       } else {
         drawGirl(ctx, girl.x, girl.y, h, { ...o, view: girl.view, alpha: girl.alpha });
-      }
-    }
-    // At the very end the doorway's light fills the whole screen.
-    if (stage === "enter") {
-      const flood = span(st, 2.2, 2.8);
-      if (flood > 0) {
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalAlpha = flood;
-        ctx.fillStyle = cfg.colors.glow;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.globalAlpha = 1;
       }
     }
   }
@@ -456,27 +510,26 @@
     stage = "inside";
     cancelAnimationFrame(raf);
     const film = document.getElementById("film");
-    const note = document.getElementById("film-note");
-    if (!film.firstChild) {
+    if (!film.firstChild && (cfg.video || cfg.youtube)) {
+      film.hidden = false;
       if (cfg.video) {
         const v = document.createElement("video");
         v.src = cfg.video;
         v.muted = true; v.loop = true; v.playsInline = true; v.controls = false;
         film.appendChild(v);
-      } else if (cfg.youtube) {
+      } else {
         const f = document.createElement("iframe");
         f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(cfg.youtube)}?autoplay=1&mute=1&playsinline=1&rel=0`;
         f.allow = "autoplay; fullscreen; picture-in-picture";
         f.title = "Embassy house tour";
         film.appendChild(f);
-      } else {
-        note.hidden = false;
       }
     }
     const v = film.querySelector("video");
     if (v) { v.currentTime = 0; v.play().catch(() => {}); }
     document.body.classList.add("inside");
     document.getElementById("inside").setAttribute("aria-hidden", "false");
+    document.getElementById("inside").scrollTop = 0;
   }
 
   function start() {
