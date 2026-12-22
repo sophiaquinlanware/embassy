@@ -147,7 +147,7 @@ window.EmbassyHouse = (() => {
   }
 
   // ---- Left street front: the one with the steps and the porch -----------------
-  const L = front(-1, 1.0, 0.1);
+  const L = front(-1, 1.35, 0.22);
   const LEFT_LEN = 4.0;
   const ENTRY = 2.2;                                    // middle of the steps and door
   const STAIR = { bottomHalf: 0.55, topHalf: 0.45, steps: 10 };
@@ -235,7 +235,7 @@ window.EmbassyHouse = (() => {
   }
 
   // ---- Right street front: the long side ---------------------------------------
-  const R = front(1, 0.85, 0.2);
+  const R = front(1, 1.16, 0.34);
   const RIGHT_LEN = 5.2;
   wall(R, RIGHT_LEN, null);
   for (const u of [0.45, 1.95, 3.45]) win(R, u, 1.62, u + 0.7, 2.5, { bars: true });
