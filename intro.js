@@ -152,7 +152,14 @@
     const anchor = lerp(startAt, W * 0.28, ease(span(st, 0, 3.5)));
     return { x: Math.max(W / 2, girl.x + W / 2 - anchor), y: -H * 0.3, s: 1 };
   }
-  const camWide = () => ({ x: L.houseX + G * ((house.LEFT + house.RIGHT) / 2 - 0.6), y: (-H * 0.36) / L.wideScale, s: L.wideScale });
+  // The wide view of the house is framed on thirds: the building sits about
+  // two thirds of the way across, with open white to its left where she stands.
+  // On a narrow screen there is no room to spare, so it stays centred.
+  const camWide = () => {
+    const spare = (W - G * (house.RIGHT - house.LEFT + 1.9) * L.wideScale) / 2 - W * 0.03;
+    const aside = Math.max(0, Math.min(W / 6, spare)) / L.wideScale;
+    return { x: L.houseX + G * ((house.LEFT + house.RIGHT) / 2 - 0.6) - aside, y: (-H * 0.36) / L.wideScale, s: L.wideScale };
+  };
   const camStairs = () => ({ x: L.footX, y: -G * (house.porch.y + 0.25), s: L.stairScale });
   const camDoor = () => ({ x: L.houseX + G * house.door.x, y: -G * (house.door.y + 0.1), s: L.doorScale });
   // Straight into her back, until her black shape is all there is to see.
