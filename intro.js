@@ -304,17 +304,17 @@
     const b = f.box, R = house.TOWER;
     const stone = f.color === "white" && b.y2 <= house.PORCH + 0.4 && f.face !== "tower";
     if (f.color === "teal") {
-      if (f.face === "tower") return across(-R, R, [[0, mix(TEAL, NAVY, 0.2)], [0.3, mix(TEAL, WHITE, 0.5)], [0.62, TEAL], [1, mix(TEAL, NAVY, 0.5)]]);
-      if (f.face === "left") return across(b.x1, b.x2, [[0, mix(TEAL, WHITE, 0.42)], [1, mix(TEAL, WHITE, 0.1)]]);
-      return across(b.x1, b.x2, [[0, mix(TEAL, NAVY, 0.28)], [1, mix(mix(TEAL, NAVY, 0.45), WHITE, 0.12)]]);
+      if (f.face === "tower") return across(-R, R, [[0, mix(TEAL, NAVY, 0.18)], [0.22, mix(TEAL, WHITE, 0.62)], [0.5, mix(TEAL, NAVY, 0.08)], [0.82, mix(TEAL, NAVY, 0.62)], [1, mix(TEAL, NAVY, 0.5)]]);
+      if (f.face === "left") return across(b.x1, b.x2, [[0, mix(TEAL, WHITE, 0.5)], [1, mix(TEAL, WHITE, 0.16)]]);
+      return across(b.x1, b.x2, [[0, mix(TEAL, NAVY, 0.58)], [1, mix(TEAL, NAVY, 0.4)]]);
     }
     if (stone) {
-      const dark = f.face === "right" ? 0.12 : 0;
+      const dark = f.face === "right" ? 0.24 : 0;
       return upward(b.y1, b.y2, [[0, mix(WHITE, NAVY, 0.3 + dark)], [1, mix(WHITE, NAVY, 0.08 + dark)]]);
     }
     if (f.color === "white") {
-      if (f.face === "tower") return across(-R - 0.3, R + 0.3, [[0, mix(WHITE, NAVY, 0.1)], [0.3, WHITE], [1, mix(WHITE, NAVY, 0.32)]]);
-      if (f.face === "right") return css(mix(WHITE, NAVY, 0.2));
+      if (f.face === "tower") return across(-R - 0.3, R + 0.3, [[0, mix(WHITE, NAVY, 0.12)], [0.25, WHITE], [0.8, mix(WHITE, NAVY, 0.5)], [1, mix(WHITE, NAVY, 0.4)]]);
+      if (f.face === "right") return css(mix(WHITE, NAVY, 0.36));
       return upward(b.y1, b.y2, [[0, mix(WHITE, TEAL, 0.14)], [1, WHITE]]);
     }
     if (f.color === "navy" || f.color === "door") {
@@ -326,6 +326,23 @@
     }
     return upward(b.y1, b.y2, [[0, NAVY, 0], [1, NAVY, 0.4]]);     // shade under an overhang
   }
+
+  // Glass with nobody at it: it mirrors the sky, pale at the top and deep
+  // lower down, and is darker on the shaded side of the house.
+  function mirror(f) {
+    const b = f.box, deep = f.face === "right" ? 0.25 : 0;
+    return upward(b.y1, b.y2, [
+      [0, mix(mix(NAVY, TEAL, 0.25), [0, 0, 0], 0.15 + deep)], [0.5, mix(mix(TEAL, NAVY, 0.55), [0, 0, 0], deep)],
+      [0.85, mix(mix(TEAL, WHITE, 0.35), NAVY, deep)], [1, mix(mix(WHITE, TEAL, 0.25), NAVY, deep)]
+    ]);
+  }
+  const between = (p, q, t) => [lerp(p[0], q[0], t), lerp(p[1], q[1], t)];
+  const patch = (pts, colour) => {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
+    ctx.fill();
+  };
 
   let silhouette = null;                     // the whole house as one shape
   function houseShape() {
@@ -363,24 +380,52 @@
         }
         if (r <= 0) continue;
         if (f.color === "glass") {
-          // Windows start dark, then come on one by one and spill their light.
+          // Windows start dark, then catch the light one by one. The ones with
+          // someone at them are lit from inside; the rest mirror the sky.
           const on = ease(span(r, 0.35 + f.order * 0.4, 0.65 + f.order * 0.4));
+          const live = waving().includes(f);
           ctx.globalAlpha = Math.min(1, r * 2);
           ctx.fillStyle = css(mix(NAVY, TEAL, 0.1));
           ctx.fill();
           if (on > 0) {
             ctx.globalAlpha = on;
-            ctx.shadowColor = css(mix(WHITE, TEAL, 0.2), 0.9);
-            ctx.shadowBlur = glow;
-            ctx.fillStyle = lit(f);
+            if (live) {
+              ctx.shadowColor = css(mix(WHITE, TEAL, 0.2), 0.9);
+              ctx.shadowBlur = glow;
+            }
+            ctx.fillStyle = live ? lit(f) : mirror(f);
             ctx.fill();
             ctx.shadowBlur = 0;
             ctx.shadowColor = "transparent";
+            ctx.save();
+            ctx.clip();
+            const b = f.box, w = b.x2 - b.x1;
+            if (!live) {                      // a streak of reflected light across the pane
+              patch([[b.x1 + w * 0.1, b.y1], [b.x1 + w * 0.42, b.y1], [b.x1 + w * 0.95, b.y2], [b.x1 + w * 0.63, b.y2]], css(WHITE, 0.14));
+            }
+            if (f.corners) {                  // the frame's shadow falling on the glass
+              const [p0, p1, p2, p3] = f.corners;
+              patch([p1, p2, between(p2, p3, 0.13), between(p1, p0, 0.13)], css(NAVY, 0.45));
+              patch([p0, p1, between(p1, p2, 0.1), between(p0, p3, 0.1)], css(NAVY, 0.28));
+            }
+            ctx.restore();
           }
         } else {
           ctx.globalAlpha = f.color === "shade" ? r : Math.min(1, r * 1.6);
           ctx.fillStyle = lit(f);
           ctx.fill();
+          if (f.color === "teal" && f.corners && f.box.y2 - f.box.y1 > 3) {
+            // Weatherboards: fine level lines up the wall, following its slant.
+            const [p0, p1, p2, p3] = f.corners;
+            ctx.strokeStyle = css(NAVY, f.face === "right" ? 0.2 : 0.13);
+            ctx.lineWidth = 0.008;
+            ctx.beginPath();
+            for (let k = 1; k < 56; k++) {
+              const a = between(p0, p1, k / 56), z = between(p3, p2, k / 56);
+              ctx.moveTo(a[0], a[1]); ctx.lineTo(z[0], z[1]);
+            }
+            ctx.stroke();
+          }
         }
         ctx.globalAlpha = 1;
       }
@@ -389,12 +434,25 @@
       for (const s of house.strokes) {
         if (s.layer !== layer) continue;
         const detail = s.phase === "detail";
-        ctx.globalAlpha = lerp(1, detail ? 0.16 : 0.34, r);
+        ctx.globalAlpha = lerp(1, detail ? 0.06 : 0.16, r);
         ctx.lineWidth = (penWidth() * (detail ? 0.6 : 1)) / G;
         drawStroke(s, span(detail ? detailP : outlineP, s.start, s.start + 0.3));
       }
       ctx.globalAlpha = 1;
-      if (layer === 0) drawPeople();
+      if (layer === 0) {
+        drawPeople();
+        if (r > 0) {
+          // The tower throws a soft shadow along the front beside it.
+          ctx.save();
+          ctx.clip(houseShape());
+          const cast = ctx.createLinearGradient(house.TOWER * 0.6, 0, house.TOWER + 1.3, 0);
+          cast.addColorStop(0, css(mix(NAVY, [0, 0, 0], 0.3), 0.5 * r));
+          cast.addColorStop(1, css(NAVY, 0));
+          ctx.fillStyle = cast;
+          ctx.fillRect(0, house.PORCH, house.TOWER + 1.3, house.HEIGHT);
+          ctx.restore();
+        }
+      }
     }
 
     // Light falling across the whole building, and a mist at its feet. Both
@@ -410,7 +468,7 @@
       ctx.fillStyle = sun;
       ctx.fillRect(-7, 0, 14, 8);
       ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = upward(0, 2.2, [[0, WHITE, 0.5 * r], [1, WHITE, 0]]);
+      ctx.fillStyle = upward(0, 2.2, [[0, WHITE, 0.3 * r], [1, WHITE, 0]]);
       ctx.fillRect(-7, 0, 14, 2.2);
       ctx.restore();
     }
@@ -438,13 +496,17 @@
   // The people of the house, leaning out of some of the upstairs windows to
   // wave at her. Each is a small black silhouette against the lit window.
   let waveWindows = null;
-  function drawPeople() {
-    if (peopleP <= 0) return;
+  function waving() {
     if (!waveWindows) {
       waveWindows = house.fills
         .filter(f => f.color === "glass" && f.face !== "tower" && f.corners && f.box.y1 > house.PORCH + 0.2)
         .filter((f, i) => i % 2 === 0);
     }
+    return waveWindows;
+  }
+  function drawPeople() {
+    if (peopleP <= 0) return;
+    waving();
     waveWindows.forEach((f, i) => {
       const up = easeOut(span(peopleP, i * 0.08, i * 0.08 + 0.5));     // they pop up one after another
       if (up <= 0) return;
@@ -510,7 +572,6 @@
     if (treeP <= 0) return;
     const grow = i => span(treeP, i * 0.18, i * 0.18 + 0.62);
     tree(house.RIGHT * 0.58, 2.2, grow(0), 2);
-    tree(house.RIGHT + 0.55, 3.3, grow(1), 3);
   }
   // Each tree is worked out once: a slim trunk that keeps forking into finer
   // branches, and a crown of a few hundred soft leaf-dabs with no outlines,
